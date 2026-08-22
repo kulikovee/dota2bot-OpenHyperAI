@@ -239,6 +239,14 @@ if jmz.IsDefending(bot) and nModeDesire >= 0.8 then
             return 0.9
         end
     end
+
+    local laneObjectiveTier = ____exports.GetLaneBuildingTier(lane)
+    if currentTime < 20 * 60 and laneObjectiveTier >= 2 then
+        return BotModeDesire.VeryLow
+    end
+    if currentTime < 30 * 60 and laneObjectiveTier >= 3 then
+        return BotModeDesire.VeryLow
+    end
     if hEnemyAncient and hEnemyAncient ~= nil then
         if jmz.IsDoingTormentor(bot) and GetUnitToUnitDistance(bot, hEnemyAncient) > 4000 then
             return BOT_MODE_DESIRE_EXTRA_LOW
