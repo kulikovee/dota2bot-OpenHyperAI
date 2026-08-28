@@ -12,7 +12,7 @@ Grounded in a read of the current code. All of these need **in-game verification
 | 2 | Predictive / earlier retreat | Bots stop dying mid-flee | M | Med (needs tuning) | ✅ implemented (tune) |
 | 3 | Global mode hysteresis (anti-thrash) | No more back-and-forth jitter | S | Med | ✅ implemented (3 modes) |
 | 4 | Guaranteed 3-core / 2-support draft | Sane team comps | S–M | Low | ✅ implemented |
-| 5 | Misc discrepancies to audit | Various | — | — | ⏳ not started |
+| 5 | Misc discrepancies to audit | Various | — | — | ✅ audited (2 bugs fixed) |
 
 > **Implemented on the current baseline this session** (a prior working-tree reset removed the earlier P0/P1/P2 edits; these four features are self-contained and don't depend on them). **All need an in-game smoke-test**; #2 and #3 need live tuning of their constants. See per-item "Implementation" notes and the [test checklist](#implementation--test-checklist).
 
@@ -222,13 +222,14 @@ Run 5+ all-bot drafts; confirm 3/2 every time. Force a thin pool (many bans) and
 
 ---
 
-## 5. Other discrepancies worth auditing (lower confidence — verify in-game)
+## 5. Other discrepancies — audited
 
-- **Latent creep-weight bug in defend:** `aba_defend.lua` `WeightedEnemiesAroundLocation` uses `({string.find(name, "siege")}) ~= nil` — a table constructor is **always non-nil**, so that branch always matches. Same idiom in a few places. Likely mis-weights defense creeps. *Verify, then fix to `string.find(...) ~= nil`.* (Behavior change — test.)
-- **Ward desire vs. HP scaling:** ward desire is multiplied by HP (`mode_ward_generic.lua` GetDesire wraps `RemapValClamped(J.GetHP(bot)*res, …)`). A slightly-hurt support may never out-bid farm to ward. Consider warding at full-ish HP regardless.
-- **`spiderling` vs `spiderlings` substrings** (retreat `:467` vs jmz `:5929`) — inconsistent; one may never match the real unit (`npc_dota_broodmother_spiderling`). Verify which is correct and unify.
-- **Objective/gank stickiness interplay with #3:** once global hysteresis lands, re-check the per-mode locks (push 1.2 s, gank 30 s) aren't now *too* sticky in combination.
-- **Retreat pathing target:** confirm retreat moves toward the *safest* fountain-ward direction, not straight back through the enemy (a cause of "died while retreating" independent of timing).
+- **✅ FIXED — defend creep-weighting always-wrong (real bug).** `aba_defend.lua` `ShouldDefend` used `({string.find(name, "X")}) ~= nil`; a table constructor `{...}` is **always non-nil/truthy**, so the `siege`+`not upgraded` guard was always false and the next branch (`upgraded_mega`) always true → **every enemy creep was weighted 0.6 (mega-creep)** instead of 0.2. Bots massively over-defended normal creep waves. Fixed all 9 occurrences in `ShouldDefend` + `WeightedEnemiesAroundLocation` to `string.find(...) ~= nil` / `== nil`. **Behavior change — verify bots no longer over-react to plain creep pushes.**
+- **✅ FIXED — `FindAllyWithName` ignored the name (`utils.lua`).** Same `({string.find(...)})` always-truthy idiom → returned the first valid ally regardless of name. Currently **unused** (dead code); fixed defensively to `string.find(...) ~= nil`.
+- **Left as-is — Ward desire × HP scaling** (`mode_ward_generic.lua` wraps `RemapValClamped(J.GetHP(bot)*res, …)`). Judgment call: warding while hurt walks a low-HP support into fog; the HP damping is defensible. Not changed.
+- **Left as-is — `spiderling`/`spiderlings` mismatch.** The plural at retreat `:467` never matches the real unit (`npc_dota_broodmother_spiderling`), but it lives in `X.GetUnitDesire`, which is **commented out / not called** — doubly dead. Not worth touching without in-game need.
+- **Watch — hysteresis (#3) × per-mode locks.** #3 was applied only to farm/roam/team-roam (push/defend keep their own sticky logic), so combined over-stickiness is unlikely; re-check in-game.
+- **Watch — retreat pathing direction.** Confirm retreat moves toward the safe/fountain side, not back through the enemy (a "died while retreating" cause independent of #2's timing). Movement is largely Valve-default; revisit if #2 alone doesn't resolve it.
 
 ---
 

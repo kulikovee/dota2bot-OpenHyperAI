@@ -1153,10 +1153,7 @@ end
 -- @returns The ally if found, null otherwise.
 function ____exports.FindAllyWithName(name)
     for ____, ally in ipairs(GetUnitList(UnitType.AlliedHeroes)) do
-        if ____exports.IsValidHero(ally) and ({string.find(
-            ally:GetUnitName(),
-            name
-        )}) then
+        if ____exports.IsValidHero(ally) and string.find(ally:GetUnitName(), name) ~= nil then
             return ally
         end
     end
