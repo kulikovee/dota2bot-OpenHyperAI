@@ -1,5 +1,37 @@
 local J = {}
 
+-- Global mode hysteresis: give the currently-active mode a small "incumbency" bonus so a
+-- rival mode must *clearly* beat it to take over. Prevents 1-frame flip-flopping between
+-- near-equal modes -- the "bot runs back and forth / can't commit" jitter. Deliberately NOT
+-- applied to retreat / panic-defend, which must be able to take over instantly.
+J.MODE_HYSTERESIS = 0.06
+function J.ApplyModeHysteresis(bot, thisMode, desire)
+	if desire > BOT_MODE_DESIRE_NONE and bot:GetActiveMode() == thisMode then
+		return desire + J.MODE_HYSTERESIS
+	end
+	return desire
+end
+
+-- Estimate total incoming damage to `bot` over `horizon` seconds from enemy heroes that are
+-- actually threatening it (attacking / chasing / within attack range). Feeds predictive
+-- retreat: leave before the burst lands instead of reacting to already-low HP.
+function J.GetIncomingHeroDamage(bot, horizon)
+	local total = 0
+	local nEnemies = J.GetNearbyHeroes(bot, 1400, true, BOT_MODE_NONE)
+	for _, enemy in pairs(nEnemies) do
+		if J.IsValidHero(enemy)
+		and not J.IsSuspiciousIllusion(enemy)
+		and (enemy:GetAttackTarget() == bot
+			or J.IsChasingTarget(enemy, bot)
+			or J.IsInRange(bot, enemy, enemy:GetAttackRange() + 200))
+		then
+			local dmg = enemy:GetEstimatedDamageToTarget(true, bot, horizon, DAMAGE_TYPE_ALL)
+			total = total + bot:GetActualIncomingDamage(dmg, DAMAGE_TYPE_ALL)
+		end
+	end
+	return total
+end
+
 local bDebugMode = ( 1 == 10 )
 local tAllyIDList = GetTeamPlayers( GetTeam() )
 local tAllyHeroList = {}

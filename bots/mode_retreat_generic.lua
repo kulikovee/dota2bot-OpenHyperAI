@@ -360,6 +360,24 @@ function GetDesireHelper()
         nAllyNearbyCount = nAllyNearbyCount + 1
     end
 
+    -- Predictive retreat: if the enemy heroes actually threatening me can drop my HP below a
+    -- survivable floor within the next few seconds, leave NOW -- while I still have the HP and
+    -- distance to escape -- instead of reacting once HP has already cratered (the "died while
+    -- retreating, too late" case). Only fires when we are not winning the fight; squishier
+    -- non-cores bail a little earlier. Horizon/floors are tuning knobs.
+    if #nEnemyHeroes >= 1 and not bWeAreStronger then
+        local horizon = 3.0
+        local incoming = J.GetIncomingHeroDamage(bot, horizon)
+        if incoming > 0 then
+            local effHP = bot:GetHealth() + botHealthRegen * horizon
+            local projected = (effHP - incoming) / bot:GetMaxHealth()
+            local floorHP = J.IsCore(bot) and 0.25 or 0.35
+            if projected < floorHP then
+                return RemapValClamped(projected, floorHP, -0.1, BOT_MODE_DESIRE_HIGH, BOT_MODE_DESIRE_ABSOLUTE)
+            end
+        end
+    end
+
     -- regen over 5s lookahead (unchanged)
     botHP = botHP + (botHealthRegen * 5.0 / bot:GetMaxHealth())
     botMP = botMP + (botManaRegen * 5.0 / bot:GetMaxMana())

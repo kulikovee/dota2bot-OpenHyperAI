@@ -720,13 +720,33 @@ local function PickHeroForBotSlot(i, id)
 		local enemyNames = GetEnemyHeroNames()
 		local scored = ScoreCandidatesForTeam(team, rolePool, enemyNames, i)
 
+		-- Enforce 3-core / 2-support composition: slots 1-3 are cores, slots 4-5 supports.
+		-- The position pools leak cross-role heroes (a support disabler/nuker qualifies for a
+		-- core slot via ShouldPickDurableOrOtherCores), which yields lopsided comps like 1 carry
+		-- + 4 supports. Keep only role-correct candidates. "Core" = not a *pure* support, so
+		-- offlane durables/initiators (Tide, Axe -- not tagged "carry") still count. Fall back to
+		-- the full scored list only if the role-filtered pool is empty (thin pool / heavy bans).
+		local wantCore = i <= 3
+		local roleFiltered = {}
+		for _, cand in ipairs(scored) do
+			local isSupp = Role.IsSupport(cand.name)
+			local keep
+			if wantCore then
+				keep = Role.IsCarry(cand.name) or not isSupp
+			else
+				keep = isSupp
+			end
+			if keep then table.insert(roleFiltered, cand) end
+		end
+		local pickPool = (#roleFiltered > 0) and roleFiltered or scored
+
 		local teamName = (team == TEAM_RADIANT and 'Radiant' or 'Dire')
-		print('==== top 5 heroes for team: '..teamName..' pos: '..i..' id: '..id..' ====')
-		for k = 1, math.min(5, #scored) do
-			print(k, scored[k].score, scored[k].name)
+		print('==== top 5 heroes for team: '..teamName..' pos: '..i..' ('..(wantCore and 'core' or 'support')..') id: '..id..' ====')
+		for k = 1, math.min(5, #pickPool) do
+			print(k, pickPool[k].score, pickPool[k].name)
 		end
 
-		pick = SelectTopWithFuzz(scored)
+		pick = SelectTopWithFuzz(pickPool)
 
 		-- Fallback: if none are pickable (due to bans/repeats/weakcap), random available
 		if not pick then

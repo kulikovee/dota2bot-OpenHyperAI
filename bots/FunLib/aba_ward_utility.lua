@@ -31,6 +31,7 @@ function X.GetAvailabeObserverWardSpots(bot)
 	for _, spot in pairs(WARD_POSITION) do
 		if not X.IsOtherWardClose(spot.location, 'npc_dota_observer_wards', nMinObserverSeparation, true, false)
 		and (spot.plant_time_obs == 0 or (DotaTime() > spot.plant_time_obs + nObserverDebounceSeconds))
+		and (spot.unreachable_until == nil or DotaTime() > spot.unreachable_until)
 		then
 			table.insert(availableSpots, spot)
 		end
@@ -65,6 +66,7 @@ function X.GetPossibleSentryWardSpots(bot)
 		if not X.IsOtherWardClose(spot.location, 'npc_dota_sentry_wards', nMinSentrySeparation, true, false)
 		and not J.Site.IsLocationHaveTrueSight(spot.location)
 		and (spot.plant_time_sentry == 0 or (DotaTime() > spot.plant_time_sentry + nObserverDebounceSeconds))
+		and (spot.unreachable_until == nil or DotaTime() > spot.unreachable_until)
 		then
 			table.insert(possibleSpots, spot)
 		end

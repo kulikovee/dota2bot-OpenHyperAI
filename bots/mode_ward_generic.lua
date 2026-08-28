@@ -91,6 +91,38 @@ function GetDesireHelper()
     return BOT_MODE_DESIRE_NONE
 end
 
+-- Approach a (usually cliff) ward spot, and give up if we physically can't reach cast
+-- range. Cliff spots are unpathable, so the hero paths to the nearest ground; when that
+-- ground is farther than the ward cast range the old code re-issued MoveToLocation every
+-- frame and the bot just stood there forever. Detect "no closer progress" and abandon the
+-- spot (debounced via unreachable_until) so the bot tries another spot or moves on.
+local WARD_APPROACH_STALL_TIME  = 2.0   -- seconds without getting closer before abandoning
+local WARD_UNREACHABLE_DEBOUNCE = 15    -- seconds a spot is skipped after being abandoned
+local wardApproachSpot      = nil
+local wardApproachLastDist  = nil
+local wardApproachStallStart = 0
+
+local function ApproachWardSpotOrAbandon(spot)
+	if wardApproachSpot ~= spot then
+		wardApproachSpot = spot
+		wardApproachLastDist = nil
+		wardApproachStallStart = DotaTime()
+	end
+	local d = GetUnitToLocationDistance(bot, spot.location)
+	if wardApproachLastDist == nil or d < wardApproachLastDist - 15 then
+		wardApproachLastDist = d
+		wardApproachStallStart = DotaTime()
+	end
+	if DotaTime() - wardApproachStallStart > WARD_APPROACH_STALL_TIME then
+		-- can't get any closer and still out of cast range: treat this spot as unreachable
+		spot.unreachable_until = DotaTime() + WARD_UNREACHABLE_DEBOUNCE
+		hTargetSpot = nil
+		wardApproachSpot = nil
+		return
+	end
+	bot:Action_MoveToLocation(spot.location)
+end
+
 function Think()
 	if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "ward") then return end
@@ -116,7 +148,7 @@ function Think()
 				fLastWardPlantTime = DotaTime()
 				return
 			else
-				bot:Action_MoveToLocation(hTargetSpot.location)
+				ApproachWardSpotOrAbandon(hTargetSpot)
 				return
 			end
 		end
@@ -141,7 +173,7 @@ function Think()
 				hTargetSpot.plant_time_sentry = DotaTime()
 				return
 			else
-				bot:Action_MoveToLocation(hTargetSpot.location)
+				ApproachWardSpotOrAbandon(hTargetSpot)
 				return
 			end
 		end
