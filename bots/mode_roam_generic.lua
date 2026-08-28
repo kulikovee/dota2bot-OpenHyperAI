@@ -1423,12 +1423,12 @@ function ConsiderGeneralRoamingInConditions()
         end
 	end
 
-	-- 留一个bot抵御超级兵 看家
+	-- [Translated from Chinese] Keep one bot back to hold off mega creeps / guard base
 	-- if J.GetHP(GetAncient(bot:GetTeam())) < 0.99 then
 		
 	-- end
 
-	-- 目前可能会导致bot往敌方队伍里走或者浪费时间乱走被团灭
+	-- [Translated from Chinese] May currently make the bot walk into the enemy team or wander and get wiped
 	local isBotTryingHardToAttack = J.IsAttacking(bot) or (bot:GetActiveMode() == BOT_MODE_ATTACK and bot:GetActiveModeDesire() > 0.7)
 	ShouldBotsSpreadOut = not isBotTryingHardToAttack and J.Utils.ShouldBotsSpreadOut(bot, 450)
 	if ShouldBotsSpreadOut then
@@ -1437,7 +1437,7 @@ function ConsiderGeneralRoamingInConditions()
 
 	if J.IsInLaningPhase() then
 
-		-- 状态不好 回泉水补给
+		-- [Translated from Chinese] In bad shape; return to fountain to resupply
 		if not bot:WasRecentlyDamagedByAnyHero(1.5)
 		and not J.HasHealingItem(bot)
 		and not botName == 'npc_dota_hero_huskar'
@@ -1537,7 +1537,7 @@ function ConsiderGeneralRoamingInConditions()
 			end
 		end
 
-		-- 尝试勾引
+		-- [Translated from Chinese] Try to lure/seduce
 		if #nInRangeEnemy >= 1
 		and #allyTowers >= 1
 		and GetUnitToUnitDistance(allyTowers[1], bot) < 1600

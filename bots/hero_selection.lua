@@ -720,12 +720,7 @@ local function PickHeroForBotSlot(i, id)
 		local enemyNames = GetEnemyHeroNames()
 		local scored = ScoreCandidatesForTeam(team, rolePool, enemyNames, i)
 
-		-- Enforce 3-core / 2-support composition: slots 1-3 are cores, slots 4-5 supports.
-		-- The position pools leak cross-role heroes (a support disabler/nuker qualifies for a
-		-- core slot via ShouldPickDurableOrOtherCores), which yields lopsided comps like 1 carry
-		-- + 4 supports. Keep only role-correct candidates. "Core" = not a *pure* support, so
-		-- offlane durables/initiators (Tide, Axe -- not tagged "carry") still count. Fall back to
-		-- the full scored list only if the role-filtered pool is empty (thin pool / heavy bans).
+		-- Keep slots 1-3 to cores (IsCarry or not pure-support), 4-5 to supports; enforces 3+2.
 		local wantCore = i <= 3
 		local roleFiltered = {}
 		for _, cand in ipairs(scored) do

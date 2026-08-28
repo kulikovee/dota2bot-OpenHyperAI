@@ -397,7 +397,7 @@ function X.SetTalkMessage()
 	local nCurrentDeaths = GetHeroDeaths( nBotID )
 	local nRate = GetGameMode() == GAMEMODE_TURBO and 2.0 or 1.0
 
-	--回复玩家的对话
+	--[Translated from Chinese] Reply to player chat
 	if nBotID == J.Role.GetReplyMemberID()
 		and nReplyHumanCount <= nMaxReplyCount
 	then
@@ -430,7 +430,7 @@ function X.SetTalkMessage()
 	end
 
 	if J.Customize.Allow_Trash_Talk then
-		--一血
+		--[Translated from Chinese] First blood
 		if DotaTime() < 600
 			and bot:IsAlive()
 			and nCurrentKills > nLastKillCount
@@ -442,7 +442,7 @@ function X.SetTalkMessage()
 			bot:ActionImmediate_Chat( sTauntMark, true )
 		end
 
-		--发问号
+		--[Translated from Chinese] Send a question mark
 		if bot:IsAlive()
 			and nCurrentGold > nLastGold + 300 * nRate
 			and nCurrentKills > nLastKillCount
@@ -457,7 +457,7 @@ function X.SetTalkMessage()
 			if RandomInt( 1, 9 ) > 4 then bot:ActionImmediate_Chat( sTauntMark, true ) end
 		end
 
-		--发省略号
+		--[Translated from Chinese] Send an ellipsis
 		if not bot:IsAlive()
 		then
 			if nContinueKillCount >= 8
@@ -476,7 +476,7 @@ function X.SetTalkMessage()
 			end
 		end
 
-		--发"jidi, xiayiba"
+		--[Translated from Chinese] Send "jidi, xiayiba"
 		if nCurrentKills == 0
 			and nCurrentDeaths >= nJiDiCount
 			and J.Role.NotSayJiDi()
@@ -486,7 +486,7 @@ function X.SetTalkMessage()
 		end
 	end
 
-	--计算连杀数量
+	--[Translated from Chinese] Count kill streak
 	if nLastDeathCount == nCurrentDeaths
 	then
 		if nCurrentKills >= nLastKillCount + 1
@@ -740,7 +740,7 @@ local function CourierUsageComplement()
 		if bAliveBot and bot.SecretShop
 			and npcCourier:DistanceFromFountain() < 7000
 			and J.Item.GetEmptyInventoryAmount( npcCourier ) >= 2
-			and not X.IsEnemyHeroAroundSecretShop() -- 商店附近没有敌人
+			and not X.IsEnemyHeroAroundSecretShop() -- [Translated from Chinese] no enemies near the shop
 			and currentTime > nCourierLastActionTime + useCourierCD
 		then
 			J.SetReportMotive( bDebugCourier, "信使前往神秘商店购物" )
@@ -1139,7 +1139,7 @@ end
 
 X.ConsiderItemDesire = {}
 
---深渊
+--[Translated from Chinese] Abyssal Blade
 X.ConsiderItemDesire["item_abyssal_blade"] = function( hItem )
 
 	local nCastRange = 620 + aetherRange
@@ -1157,7 +1157,7 @@ X.ConsiderItemDesire["item_abyssal_blade"] = function( hItem )
 			and J.CanCastOnNonMagicImmune( npcEnemy )
 			and X.IsWithoutSpellShield( npcEnemy )
 		then
-			--打断
+			--[Translated from Chinese] interrupt
 			if npcEnemy:IsChanneling() or npcEnemy:IsCastingAbility()
 			then
 				hEffectTarget = npcEnemy
@@ -1165,7 +1165,7 @@ X.ConsiderItemDesire["item_abyssal_blade"] = function( hItem )
 				return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType, sCastMotive
 			end
 
-			--撤退
+			--[Translated from Chinese] retreat
 			if 	nMode == BOT_MODE_RETREAT
 				and not J.IsDisabled( npcEnemy )
 			then
@@ -1177,7 +1177,7 @@ X.ConsiderItemDesire["item_abyssal_blade"] = function( hItem )
 
 	end
 
-	--进攻
+	--[Translated from Chinese] attack
 	if J.IsGoingOnSomeone( bot )
 	then
 		if J.IsValidHero( botTarget )
@@ -1197,7 +1197,7 @@ X.ConsiderItemDesire["item_abyssal_blade"] = function( hItem )
 end
 
 
---战鼓
+--[Translated from Chinese] Drum of Endurance
 X.ConsiderItemDesire["item_ancient_janggo"] = function( hItem )
 
 	if ( hItem:GetCurrentCharges() <= 0 and hItem:GetName() == "item_ancient_janggo" )
@@ -1231,7 +1231,7 @@ X.ConsiderItemDesire["item_ancient_janggo"] = function( hItem )
 end
 
 
---秘法
+--[Translated from Chinese] Arcane Boots
 X.ConsiderItemDesire["item_arcane_boots"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 800 then return BOT_ACTION_DESIRE_NONE end
@@ -1281,7 +1281,7 @@ X.ConsiderItemDesire["item_arcane_boots"] = function( hItem )
 end
 
 
---臂章
+--[Translated from Chinese] Armlet
 local nLastActiveArmletTime = -90
 X.ConsiderItemDesire["item_armlet"] = function( hItem )
 
@@ -1332,7 +1332,7 @@ X.ConsiderItemDesire["item_armlet"] = function( hItem )
 	then
 		hEffectTarget = bot
 		sCastMotive = '关闭臂章'
-		return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType --, '关闭臂章'
+		return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType --, '[Translated from Chinese] disable Armlet'
 	end
 
 	return BOT_ACTION_DESIRE_NONE
@@ -1340,7 +1340,7 @@ X.ConsiderItemDesire["item_armlet"] = function( hItem )
 end
 
 
---狂战
+--[Translated from Chinese] Battle Fury
 X.ConsiderItemDesire["item_bfury"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_quelling_blade"]( hItem )
@@ -1422,7 +1422,7 @@ X.ConsiderItemDesire["item_black_king_bar"] = function( hItem )
 end
 
 
---刃甲
+--[Translated from Chinese] Blade Mail
 X.ConsiderItemDesire["item_blade_mail"] = function( hItem )
 
 	local nCastRange = 800
@@ -1458,7 +1458,7 @@ X.ConsiderItemDesire["item_blade_mail"] = function( hItem )
 
 end
 
---跳刀
+--[Translated from Chinese] Blink Dagger
 X.ConsiderItemDesire["item_blink"] = function( hItem )
 	local nCastRange = 1200
 	if hItem:GetName() == 'item_arcane_blink' then
@@ -1637,21 +1637,21 @@ X.ConsiderItemDesire["item_blink"] = function( hItem )
 	return BOT_ACTION_DESIRE_NONE
 end
 
---盛世闪光
+--[Translated from Chinese] Overwhelming Blink
 X.ConsiderItemDesire["item_overwhelming_blink"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_blink"]( hItem )
 
 end
 
---迅疾闪光
+--[Translated from Chinese] Swift Blink
 X.ConsiderItemDesire["item_swift_blink"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_blink"]( hItem )
 
 end
 
---秘奥闪光
+--[Translated from Chinese] Arcane Blink
 X.ConsiderItemDesire["item_arcane_blink"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_blink"]( hItem )
@@ -1659,7 +1659,7 @@ X.ConsiderItemDesire["item_arcane_blink"] = function( hItem )
 end
 
 
---奶酪
+--[Translated from Chinese] Cheese
 X.ConsiderItemDesire["item_cheese"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 1200 then return BOT_ACTION_DESIRE_NONE end
@@ -1708,7 +1708,7 @@ X.ConsiderItemDesire["item_cheese"] = function( hItem )
 end
 
 
---血精石
+--[Translated from Chinese] Bloodstone
 -- 7.41: Bloodstone active (Blood Pact) - increases spell lifesteal to 60% for the duration, self-cast
 X.ConsiderItemDesire["item_bloodstone"] = function( hItem )
 
@@ -1756,14 +1756,14 @@ X.ConsiderItemDesire["item_bloodstone"] = function( hItem )
 end
 
 
---血棘
+--[Translated from Chinese] Bloodthorn
 X.ConsiderItemDesire["item_bloodthorn"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_orchid"]( hItem )
 
 end
 
---魔瓶
+--[Translated from Chinese] Bottle
 X.ConsiderItemDesire["item_bottle"] = function( hItem )
 
 	if hItem:GetCurrentCharges() == 0
@@ -1778,7 +1778,7 @@ X.ConsiderItemDesire["item_bottle"] = function( hItem )
 	local nLostHealth = bot:OriginalGetMaxHealth() - bot:OriginalGetHealth()
 
 
-	--泉水喝
+	--[Translated from Chinese] drink at fountain
 	if bot:HasModifier( "modifier_fountain_aura" )
 	then
 		hEffectTarget = bot
@@ -1786,7 +1786,7 @@ X.ConsiderItemDesire["item_bottle"] = function( hItem )
 		return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType, sCastMotive
 	end
 
-	--自己喝
+	--[Translated from Chinese] drink on self
 	if not bot:WasRecentlyDamagedByAnyHero( 3.0 )
 	then
 		if nLostHealth > 150 and nLostMana > 90
@@ -1817,7 +1817,7 @@ X.ConsiderItemDesire["item_bottle"] = function( hItem )
 end
 
 
---小净化
+--[Translated from Chinese] Blood Grenade
 X.ConsiderItemDesire["item_clarity"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 2000 then return BOT_ACTION_DESIRE_NONE end
@@ -1873,7 +1873,7 @@ X.ConsiderItemDesire["item_clarity"] = function( hItem )
 
 end
 
---赤红甲
+--[Translated from Chinese] Crimson Guard
 X.ConsiderItemDesire["item_crimson_guard"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 400 then return BOT_ACTION_DESIRE_NONE end
@@ -1925,7 +1925,7 @@ X.ConsiderItemDesire["item_crimson_guard"] = function( hItem )
 end
 
 
---吹风
+--[Translated from Chinese] Eul's Scepter (cyclone)
 X.ConsiderItemDesire["item_cyclone"] = function( hItem )
 
 	local nCastRange = 650 + aetherRange
@@ -1956,7 +1956,7 @@ X.ConsiderItemDesire["item_cyclone"] = function( hItem )
 			end
 		end
 
-		-- 别帮电脑减伤害/解状态
+		-- [Translated from Chinese] don't reduce damage / dispel for AI-controlled allies
 		if botTarget:HasModifier( 'modifier_invoker_cold_snap_freeze' ) 
 		or botTarget:HasModifier('modifier_invoker_cold_snap') 
 		or botTarget:HasModifier('modifier_invoker_chaos_meteor_burn') then
@@ -2023,7 +2023,7 @@ X.ConsiderItemDesire["item_cyclone"] = function( hItem )
 end
 
 
---风之杖
+--[Translated from Chinese] Wind Waker
 X.ConsiderItemDesire["item_wind_waker"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_cyclone"]( hItem )
@@ -2031,7 +2031,7 @@ X.ConsiderItemDesire["item_wind_waker"] = function( hItem )
 end
 
 
---大根
+--[Translated from Chinese] Aghanim's Scepter
 -- 7.41: Dagon no longer instakills non-ancient creeps and no longer heals the user.
 -- Only target heroes with Dagon.
 X.ConsiderItemDesire["item_dagon"] = function( hItem )
@@ -2048,7 +2048,7 @@ X.ConsiderItemDesire["item_dagon"] = function( hItem )
 		return BOT_ACTION_DESIRE_NONE
 	end
 
-	--击杀
+	--[Translated from Chinese] kill
 	for _, npcEnemy in pairs( nInRangeEnmyList )
 	do
 		if J.IsValidHero( npcEnemy )
@@ -2062,7 +2062,7 @@ X.ConsiderItemDesire["item_dagon"] = function( hItem )
 		end
 	end
 
-	--攻击
+	--[Translated from Chinese] attack
 	if J.IsGoingOnSomeone( bot )
 	then
 		if J.IsValidHero( botTarget )
@@ -2104,7 +2104,7 @@ X.ConsiderItemDesire["item_dagon_5"] = function( hItem )
 
 end
 
---散失
+--[Translated from Chinese] Diffusal Blade
 X.ConsiderItemDesire["item_diffusal_blade"] = function( hItem )
 
 	local nCastRange = 630 + aetherRange
@@ -2170,7 +2170,7 @@ X.ConsiderItemDesire["item_diffusal_blade"] = function( hItem )
 end
 
 
---芒果
+--[Translated from Chinese] Enchanted Mango
 X.ConsiderItemDesire["item_enchanted_mango"] = function( hItem )
 
 	local sCastType = 'none'
@@ -2189,7 +2189,7 @@ X.ConsiderItemDesire["item_enchanted_mango"] = function( hItem )
 end
 
 
---虚灵
+--[Translated from Chinese] Ethereal Blade
 X.ConsiderItemDesire["item_ethereal_blade"] = function( hItem )
 
 	local nCastRange = 800 + aetherRange
@@ -2217,7 +2217,7 @@ X.ConsiderItemDesire["item_ethereal_blade"] = function( hItem )
 end
 
 
---心火
+--[Translated from Chinese] Heart's-fire item
 X.ConsiderItemDesire["item_faerie_fire"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 1800 then return BOT_ACTION_DESIRE_NONE end
@@ -2239,7 +2239,7 @@ X.ConsiderItemDesire["item_faerie_fire"] = function( hItem )
 		return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType, sCastMotive
 	end
 
-	--攻击
+	--[Translated from Chinese] attack
 	if J.IsGoingOnSomeone( bot )
 		and J.GetHP( bot ) < 0.3
 		and J.IsValidHero( botTarget )
@@ -2250,7 +2250,7 @@ X.ConsiderItemDesire["item_faerie_fire"] = function( hItem )
 		return BOT_ACTION_DESIRE_HIGH, hEffectTarget, sCastType, sCastMotive
 	end
 
-	--自己吃
+	--[Translated from Chinese] use on self
 	if DotaTime() > 10 * 60
 		and hItem:GetName() == "item_faerie_fire"
 		and bot:GetItemInSlot( 6 ) ~= nil
@@ -2265,7 +2265,7 @@ X.ConsiderItemDesire["item_faerie_fire"] = function( hItem )
 
 end
 
---大药
+--[Translated from Chinese] Healing Salve
 X.ConsiderItemDesire["item_flask"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 3000 then return BOT_ACTION_DESIRE_NONE end
@@ -2412,7 +2412,7 @@ X.ConsiderItemDesire["item_famango"]         = function(h) return ConsiderHealin
 X.ConsiderItemDesire["item_great_famango"]   = function(h) return ConsiderHealingLotus(h, "great lotus",   0.6, 0.4, 0.5, 3000, true,  false, false) end
 X.ConsiderItemDesire["item_greater_famango"] = function(h) return ConsiderHealingLotus(h, "greater lotus", 0.5, 0.3, 0.5, 1200, false, true,  true)  end
 
---推推
+--[Translated from Chinese] Force Staff
 X.ConsiderItemDesire["item_force_staff"] = function( hItem )
 
 	local nCastRange = 550 + aetherRange
@@ -2426,7 +2426,7 @@ X.ConsiderItemDesire["item_force_staff"] = function( hItem )
 		return BOT_ACTION_DESIRE_NONE
 	end
 
-	-- 解开先知的树框。bug: 因为先知的树不是正常的树。GetNearbyTrees 不会返回先知的树
+	-- [Translated from Chinese] unlock Furion's tree box. Bug: Furion's trees aren't normal trees, GetNearbyTrees won't return them
 	if bot:HasModifier('modifier_furion_sprout_damage') then
 		hEffectTarget = bot
 		sCastMotive = '解开先知的树框'..J.Chat.GetNormName( hEffectTarget )
@@ -2520,7 +2520,7 @@ X.ConsiderItemDesire["item_force_staff"] = function( hItem )
 	end
 	
 	
-	--推敌人靠近自己
+	--[Translated from Chinese] push the enemy closer to self
 	if J.IsGoingOnSomeone(bot) and #hAllyList >= 2
 	then
 		if J.IsValidHero( botTarget )
@@ -2543,7 +2543,7 @@ X.ConsiderItemDesire["item_force_staff"] = function( hItem )
 
 end
 
---绿杖
+--[Translated from Chinese] green-staff item
 X.ConsiderItemDesire["item_ghost"] = function( hItem )
 
 	local nCastRange = 800
@@ -2577,7 +2577,7 @@ X.ConsiderItemDesire["item_ghost"] = function( hItem )
 end
 
 
---克雷拉斯权杖 (Crellas's Crozier - self-cast ghost form)
+--[Translated from Chinese] Crella's Crozier (Crellas's Crozier - self-cast ghost form)
 X.ConsiderItemDesire["item_crellas_crozier"] = function( hItem )
 
 	local nCastRange = 800
@@ -2608,7 +2608,7 @@ X.ConsiderItemDesire["item_crellas_crozier"] = function( hItem )
 
 end
 
---微光
+--[Translated from Chinese] Glimmer Cape
 X.ConsiderItemDesire["item_glimmer_cape"] = function( hItem )
 
 	local nCastRange = 800 + aetherRange
@@ -2752,7 +2752,7 @@ X.ConsiderItemDesire["item_mekansm"] = function( hItem )
 	return BOT_ACTION_DESIRE_NONE
 end
 
---大鞋
+--[Translated from Chinese] Boots of Travel
 X.ConsiderItemDesire["item_guardian_greaves"] = function( hItem )
 
 	local nCastRange = 1200
@@ -2851,7 +2851,7 @@ X.ConsiderItemDesire["item_guardian_greaves"] = function( hItem )
 
 end
 
---点金
+--[Translated from Chinese] Hand of Midas
 X.ConsiderItemDesire["item_hand_of_midas"] = function( hItem )
 
 	local nCastRange = 990 + aetherRange
@@ -2891,7 +2891,7 @@ X.ConsiderItemDesire["item_hand_of_midas"] = function( hItem )
 
 end
 
---天堂
+--[Translated from Chinese] Heaven's Halberd
 X.ConsiderItemDesire["item_heavens_halberd"] = function( hItem )
 
 	local nCastRange = 700 + aetherRange
@@ -2946,7 +2946,7 @@ X.ConsiderItemDesire["item_heavens_halberd"] = function( hItem )
 end
 
 
---支配
+--[Translated from Chinese] Helm of the Dominator
 X.ConsiderItemDesire["item_helm_of_the_dominator"] = function( hItem )
 
 	local nCastRange = 1000 + aetherRange
@@ -2997,7 +2997,7 @@ X.ConsiderItemDesire["item_helm_of_the_dominator"] = function( hItem )
 end
 
 
---大支配
+--[Translated from Chinese] Helm of the Overlord
 X.ConsiderItemDesire["item_helm_of_the_overlord"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_helm_of_the_dominator"]( hItem )
@@ -3005,7 +3005,7 @@ X.ConsiderItemDesire["item_helm_of_the_overlord"] = function( hItem )
 end
 
 
---挑战
+--[Translated from Chinese] challenge item
 X.ConsiderItemDesire["item_hood_of_defiance"] = function( hItem )
 
 	if bot:HasModifier( 'modifier_item_pipe_barrier' )
@@ -3032,16 +3032,16 @@ end
 
 
 
---圣洁吊坠
+--[Translated from Chinese] Holy Locket
 X.ConsiderItemDesire["item_holy_locket"] = function( hItem )
 
-	--给队友
+	--[Translated from Chinese] give to teammate
 
 	return X.ConsiderItemDesire["item_magic_wand"]( hItem )
 
 end
 
---大推推
+--[Translated from Chinese] Hurricane Pike
 X.ConsiderItemDesire["item_hurricane_pike"] = function( hItem )
 
 	local nCastRange = 800 + aetherRange
@@ -3139,7 +3139,7 @@ X.ConsiderItemDesire["item_hurricane_pike"] = function( hItem )
 
 end
 
---隐刀
+--[Translated from Chinese] Shadow Blade
 X.ConsiderItemDesire["item_invis_sword"] = function( hItem )
 
 	if bot:IsInvisible()
@@ -3193,7 +3193,7 @@ X.ConsiderItemDesire["item_invis_sword"] = function( hItem )
 
 end
 
---莲花
+--[Translated from Chinese] Lotus Orb
 X.ConsiderItemDesire["item_lotus_orb"] = function( hItem )
 
 	local nCastRange = 1000 + aetherRange
@@ -3242,7 +3242,7 @@ X.ConsiderItemDesire["item_lotus_orb"] = function( hItem )
 
 end
 
---魔棒
+--[Translated from Chinese] Magic Stick
 X.ConsiderItemDesire["item_magic_stick"] = function( hItem )
 
 	local nCastRange = 1000
@@ -3282,7 +3282,7 @@ X.ConsiderItemDesire["item_magic_stick"] = function( hItem )
 
 end
 
---魔杖
+--[Translated from Chinese] Magic Wand
 X.ConsiderItemDesire["item_magic_wand"] = function( hItem )
 
 	if hItem:GetCurrentCharges() <= 0 then return BOT_ACTION_DESIRE_NONE end
@@ -3334,7 +3334,7 @@ X.ConsiderItemDesire["item_magic_wand"] = function( hItem )
 
 end
 
---分身
+--[Translated from Chinese] Manta Style
 X.ConsiderItemDesire["item_manta"] = function( hItem )
 
 	local nCastRange = 800
@@ -3426,7 +3426,7 @@ X.ConsiderItemDesire["item_manta"] = function( hItem )
 
 end
 
---大电锤
+--[Translated from Chinese] Mjollnir
 X.ConsiderItemDesire["item_mjollnir"] = function( hItem )
 
 	local nCastRange = 800 + aetherRange
@@ -3437,7 +3437,7 @@ X.ConsiderItemDesire["item_mjollnir"] = function( hItem )
 
 	local nNearbyAllyList = J.GetNearbyHeroes(bot, nCastRange + 100, false, BOT_MODE_NONE);
 
-	--团战中对被攻击频率最高的用
+	--[Translated from Chinese] in teamfights, use on the ally being attacked most
 	if J.IsInTeamFight( bot, 900 )
 	then
 		local targetAlly = nil
@@ -3555,7 +3555,7 @@ end
 
 
 
---疯脸
+--[Translated from Chinese] Mask of Madness
 X.ConsiderItemDesire["item_mask_of_madness"] = function( hItem )
 
 	if botName == 'npc_dota_hero_drow_ranger' then return BOT_ACTION_DESIRE_NONE end
@@ -3596,7 +3596,7 @@ X.ConsiderItemDesire["item_mask_of_madness"] = function( hItem )
 end
 
 
---勋章
+--[Translated from Chinese] Medallion of Courage
 X.ConsiderItemDesire["item_medallion_of_courage"] = function( hItem )
 
 	local nCastRange = 900 + aetherRange
@@ -3663,7 +3663,7 @@ X.ConsiderItemDesire["item_medallion_of_courage"] = function( hItem )
 
 end
 
---银月
+--[Translated from Chinese] Moon Shard
 X.ConsiderItemDesire["item_moon_shard"] = function( hItem )
 	if bot:GetNetWorth() < 18000 or Utils.CountBackpackEmptySpace(bot) >= 3
 	then
@@ -3678,7 +3678,7 @@ X.ConsiderItemDesire["item_moon_shard"] = function( hItem )
 
 	if not bot:HasModifier( "modifier_item_moon_shard_consumed" )
 	then
-		if bot.moonSharedTime == nil --添加使用延迟避免吃得过快以为没出
+		if bot.moonSharedTime == nil --[Translated from Chinese] add a use-delay so it isn't consumed too fast / assumed not built
 		then
 			bot.moonSharedTime = DotaTime()
 		elseif bot.moonSharedTime < DotaTime() - 2.0
@@ -3722,7 +3722,7 @@ X.ConsiderItemDesire["item_moon_shard"] = function( hItem )
 
 end
 
---死灵书
+--[Translated from Chinese] Necronomicon
 X.ConsiderItemDesire["item_necronomicon"] = function( hItem )
 
 	local nCastRange = 750
@@ -3756,7 +3756,7 @@ X.ConsiderItemDesire["item_necronomicon_3"] = function( hItem )
 
 end
 
---否决
+--[Translated from Chinese] Nullifier
 X.ConsiderItemDesire["item_nullifier"] = function( hItem )
 
 	local nCastRange = 800 + aetherRange
@@ -3784,7 +3784,7 @@ X.ConsiderItemDesire["item_nullifier"] = function( hItem )
 
 end
 
---紫苑
+--[Translated from Chinese] Orchid Malevolence
 X.ConsiderItemDesire["item_orchid"] = function( hItem )
 
 	local nCastRange = 900 + aetherRange
@@ -3837,7 +3837,7 @@ X.ConsiderItemDesire["item_orchid"] = function( hItem )
 
 end
 
---相位
+--[Translated from Chinese] Phase Boots
 X.ConsiderItemDesire["item_phase_boots"] = function( hItem )
 
 	local nCastRange = 800
@@ -3858,7 +3858,7 @@ X.ConsiderItemDesire["item_phase_boots"] = function( hItem )
 
 end
 
---笛子
+--[Translated from Chinese] Pipe of Insight
 X.ConsiderItemDesire["item_pipe"] = function( hItem )
 
 	local nCastRange = 1000
@@ -3896,7 +3896,7 @@ X.ConsiderItemDesire["item_pipe"] = function( hItem )
 
 end
 
---假腿
+--[Translated from Chinese] Power Treads
 X.ConsiderItemDesire["item_power_treads"] = function( hItem )
 
 	if bDeafaultItemHero then return 0 end
@@ -3927,7 +3927,7 @@ X.ConsiderItemDesire["item_power_treads"] = function( hItem )
 	then
 		if nPtStat ~= ATTRIBUTE_AGILITY
 		then
-			--切换敏捷腿回复
+			--[Translated from Chinese] switch to agility treads to regen
 			lastSwitchPtTime = DotaTime()
 			if nPtStat == ATTRIBUTE_STRENGTH
 			then
@@ -3949,7 +3949,7 @@ X.ConsiderItemDesire["item_power_treads"] = function( hItem )
 		then
 			if nPtStat ~= ATTRIBUTE_STRENGTH
 			then
-				--切换力量腿吃伤害
+				--[Translated from Chinese] switch to strength treads to tank damage
 				lastSwitchPtTime = DotaTime()
 				if nPtStat == ATTRIBUTE_AGILITY
 				then
@@ -3967,14 +3967,14 @@ X.ConsiderItemDesire["item_power_treads"] = function( hItem )
 			if J.ShouldSwitchPTStat( bot, hItem )
 				and lastSwitchPtTime < DotaTime() - 0.2
 			then
-				--切换主属性腿攻击
+				--[Translated from Chinese] switch to primary-attribute treads to attack
 				sCastMotive = '切换主属性腿攻击'
 				return BOT_ACTION_DESIRE_HIGH, bot, sCastType, sCastMotive
 			end
 	elseif J.ShouldSwitchPTStat( bot, hItem )
 			and lastSwitchPtTime < DotaTime() - 0.2
 		then
-			--默认为主属性腿
+			--[Translated from Chinese] default to primary-attribute treads
 			sCastMotive = '默认为主属性腿'
 			return BOT_ACTION_DESIRE_HIGH, bot, sCastType, sCastMotive
 	end
@@ -3984,7 +3984,7 @@ X.ConsiderItemDesire["item_power_treads"] = function( hItem )
 
 end
 
---补刀斧
+--[Translated from Chinese] Quelling Blade
 local lastQuellingBladeUseTime = 0
 X.ConsiderItemDesire["item_quelling_blade"] = function( hItem )
 
@@ -3994,7 +3994,7 @@ X.ConsiderItemDesire["item_quelling_blade"] = function( hItem )
 	local sCastMotive = nil
 	local nInRangeEnmyList = J.GetNearbyHeroes(bot, nCastRange, true, BOT_MODE_NONE )
 	
-	-- 解开先知的树框
+	-- [Translated from Chinese] unlock Furion's tree box
 	if bot:HasModifier('modifier_furion_sprout_damage') then
 		local nearbyTrees = bot:GetNearbyTrees( 280 )
 		if nearbyTrees ~= nil and #nearbyTrees >= 8
@@ -4047,7 +4047,7 @@ X.ConsiderItemDesire["item_quelling_blade"] = function( hItem )
 		end
 	end
 
-	--开视野
+	--[Translated from Chinese] scout / open vision
 	if DotaTime() > lastQuellingBladeUseTime + 0.8
 		and ( J.IsGoingOnSomeone( bot ) or J.IsFarming( bot ) or J.IsRetreating( bot ) )
 	then
@@ -4074,7 +4074,7 @@ X.ConsiderItemDesire["item_quelling_blade"] = function( hItem )
 
 end
 
---刷新球
+--[Translated from Chinese] Refresher Orb
 -- 7.41: Refresher Orb only refreshes ABILITIES, not items.
 -- Do not add logic that chains Refresher with item re-use (e.g. BKB).
 X.ConsiderItemDesire["item_refresher"] = function( hItem )
@@ -4101,7 +4101,7 @@ X.ConsiderItemDesire["item_refresher"] = function( hItem )
 
 end
 
---刷新碎片
+--[Translated from Chinese] Refresher Shard
 X.ConsiderItemDesire["item_refresher_shard"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_refresher"]( hItem )
@@ -4109,7 +4109,7 @@ X.ConsiderItemDesire["item_refresher_shard"] = function( hItem )
 end
 
 
---肉山A杖
+--[Translated from Chinese] Aghanim's Scepter from Roshan
 X.ConsiderItemDesire["item_ultimate_scepter_roshan"] = function( hItem )
 
 	local nCastRange = 300
@@ -4129,7 +4129,7 @@ X.ConsiderItemDesire["item_ultimate_scepter_roshan"] = function( hItem )
 
 end
 
---肉山魔晶
+--[Translated from Chinese] Aghanim's Shard from Roshan
 X.ConsiderItemDesire["item_aghanims_shard_roshan"] = function( hItem )
 
 	local nCastRange = 300
@@ -4150,7 +4150,7 @@ X.ConsiderItemDesire["item_aghanims_shard_roshan"] = function( hItem )
 end
 
 
---阿托斯
+--[Translated from Chinese] Rod of Atos
 X.ConsiderItemDesire["item_rod_of_atos"] = function( hItem )
 
 	local nCastRange = 1100 + aetherRange
@@ -4212,7 +4212,7 @@ X.ConsiderItemDesire["item_rod_of_atos"] = function( hItem )
 
 end
 
---撒旦
+--[Translated from Chinese] Satanic
 X.ConsiderItemDesire["item_satanic"] = function( hItem )
 
 	local nCastRange = bot:GetAttackRange() + 250
@@ -4236,7 +4236,7 @@ X.ConsiderItemDesire["item_satanic"] = function( hItem )
 
 end
 
---护符
+--[Translated from Chinese] charm/amulet item
 X.ConsiderItemDesire["item_shadow_amulet"] = function( hItem )
 
 	local nCastRange = 600 + aetherRange
@@ -4317,7 +4317,7 @@ X.ConsiderItemDesire["item_shadow_amulet"] = function( hItem )
 
 end
 
---羊刀
+--[Translated from Chinese] Scythe of Vyse (Sheepstick)
 X.ConsiderItemDesire["item_sheepstick"] = function( hItem )
 
 	local nCastRange = 700 + aetherRange
@@ -4371,7 +4371,7 @@ X.ConsiderItemDesire["item_sheepstick"] = function( hItem )
 
 end
 
---希瓦
+--[Translated from Chinese] Shiva's Guard
 X.ConsiderItemDesire["item_shivas_guard"] = function( hItem )
 
 	local nCastRange = 800
@@ -4394,7 +4394,7 @@ X.ConsiderItemDesire["item_shivas_guard"] = function( hItem )
 
 end
 
---大隐刀
+--[Translated from Chinese] Silver Edge
 X.ConsiderItemDesire["item_silver_edge"] = function( hItem )
 
 	local nCastRange = 1600
@@ -4403,7 +4403,7 @@ X.ConsiderItemDesire["item_silver_edge"] = function( hItem )
 	local sCastMotive = nil
 	local nInRangeEnmyList = J.GetNearbyHeroes(bot, nCastRange, true, BOT_MODE_NONE )
 
-	--破被动
+	--[Translated from Chinese] break passives
 	if J.IsGoingOnSomeone( bot )
 		and not bot:HasModifier( 'modifier_slardar_amplify_damage' )
 		and not bot:HasModifier( 'modifier_item_dustofappearance' )
@@ -4427,7 +4427,7 @@ X.ConsiderItemDesire["item_silver_edge"] = function( hItem )
 
 end
 
---大勋章
+--[Translated from Chinese] Solar Crest
 X.ConsiderItemDesire["item_solar_crest"] = function( hItem )
 
 	local nCastRange = 1000
@@ -4474,7 +4474,7 @@ X.ConsiderItemDesire["item_solar_crest"] = function( hItem )
 
 end
 
---林肯
+--[Translated from Chinese] Linken's Sphere
 X.ConsiderItemDesire["item_sphere"] = function( hItem )
 
 	local nCastRange = 700 + aetherRange
@@ -4485,7 +4485,7 @@ X.ConsiderItemDesire["item_sphere"] = function( hItem )
 	local nNearAllyList = J.GetNearbyHeroes(bot, nCastRange, false, BOT_MODE_NONE )
 
 
-	--对可能被作为敌方目标的队友使用
+	--[Translated from Chinese] use on an ally likely to be targeted by the enemy
 	for _, npcAlly in pairs( nNearAllyList )
 	do
 		if J.IsValidHero( npcAlly )
@@ -4541,7 +4541,7 @@ X.ConsiderItemDesire["item_sphere"] = function( hItem )
 end
 
 
---大骨灰
+--[Translated from Chinese] Spirit Vessel
 X.ConsiderItemDesire["item_spirit_vessel"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_urn_of_shadows"]( hItem )
@@ -4549,7 +4549,7 @@ X.ConsiderItemDesire["item_spirit_vessel"] = function( hItem )
 end
 
 
---精华蒸馏器
+--[Translated from Chinese] Essence Distiller
 X.ConsiderItemDesire["item_essence_distiller"] = function( hItem )
 
 	if hItem:GetCurrentCharges() == 0 then return BOT_ACTION_DESIRE_NONE end
@@ -4620,7 +4620,7 @@ X.ConsiderItemDesire["item_essence_distiller"] = function( hItem )
 end
 
 
---吃树
+--[Translated from Chinese] eat a tree (Tango)
 X.ConsiderItemDesire["item_tango"] = function( hItem )
 
 	local nCastRange = 300 + aetherRange
@@ -4684,7 +4684,7 @@ X.ConsiderItemDesire["item_tango_single"] = function( hItem )
 	)
 	local nLostHealth = bot:OriginalGetMaxHealth() - bot:OriginalGetHealth()
 
-	-- 解开先知的树框。bug: 因为先知的树不是正常的树。GetNearbyTrees 不会返回先知的树，此方式行不通
+	-- [Translated from Chinese] unlock Furion's tree box. Bug: Furion's trees aren't normal trees, GetNearbyTrees won't return them, so this doesn't work
 	if bot:HasModifier('modifier_furion_sprout_damage') then
 		local nearbyTrees = bot:GetNearbyTrees( 280 )
 		if nearbyTrees ~= nil and #nearbyTrees >= 8
@@ -4709,7 +4709,7 @@ X.ConsiderItemDesire["item_tango_single"] = function( hItem )
 		local nearestTower = nearTowerList[1]
 
 
-		--常规吃树
+		--[Translated from Chinese] normal tree-eat
 		if targetTree ~= nil
 		then
 			local targetTreeLoc = GetTreeLocation( targetTree )
@@ -4727,7 +4727,7 @@ X.ConsiderItemDesire["item_tango_single"] = function( hItem )
 		end
 
 
-		--塔下吃树
+		--[Translated from Chinese] eat a tree under the tower
 		local nAllyTowerList = bot:GetNearbyTowers( 1100, false )
 		if #nAllyTowerList >= 1
 			and nLostHealth > nUseTangoLostHealth + 20
@@ -4754,7 +4754,7 @@ X.ConsiderItemDesire["item_tango_single"] = function( hItem )
 		end
 
 
-		--吃近处的树
+		--[Translated from Chinese] eat a nearby tree
 		local nearbyTrees = bot:GetNearbyTrees( 280 )
 		if nearbyTrees[1] ~= nil
 			and IsLocationVisible( GetTreeLocation( nearbyTrees[1] ) )
@@ -4822,7 +4822,7 @@ X.ConsiderItemDesire["item_tango_single"] = function( hItem )
 
 end
 
---经验书
+--[Translated from Chinese] Tome of Knowledge
 X.ConsiderItemDesire["item_tome_of_knowledge"] = function( hItem )
 
 	local nCastRange = 300
@@ -5195,7 +5195,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		end
 	end
 
-	--守塔
+	--[Translated from Chinese] defend tower
 	if J.IsDefending( bot )
 		and nModeDesire > BOT_MODE_DESIRE_MODERATE
 		and nEnemyCount == 0
@@ -5235,7 +5235,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--推塔
+	--[Translated from Chinese] push tower
 	if J.IsPushing( bot )
 		and nModeDesire >= BOT_MODE_DESIRE_MODERATE
 		and nEnemyCount == 0
@@ -5275,7 +5275,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--保人
+	--[Translated from Chinese] protect an ally
 	if nMode == BOT_MODE_DEFEND_ALLY
 		and nModeDesire >= BOT_MODE_DESIRE_MODERATE
 		and J.Role.CanBeSupport( botName )
@@ -5316,18 +5316,18 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--塔下保人
+	--[Translated from Chinese] protect an ally under the tower
 
 
 
-	--撤退
+	--[Translated from Chinese] retreat
 	if nMode == BOT_MODE_RETREAT
 		and nModeDesire >= BOT_MODE_DESIRE_MODERATE
 		and bot:GetLevel() >= 3
 		and not bot:HasModifier( "modifier_arc_warden_tempest_double" )
 	then
 
-		--第一种情况:无敌人无大药回家恢复
+		--[Translated from Chinese] Case 1: no enemies, no salve -> go home to heal
 		if botHP < 0.19
 			and ( bot:WasRecentlyDamagedByAnyHero( 8.0 ) or botHP < 0.12 )
 			and botName ~= 'npc_dota_hero_huskar'
@@ -5360,7 +5360,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		end
 
 
-		--第二种情况:有多个敌人但可以卡视野TP
+		--[Translated from Chinese] Case 2: multiple enemies but can TP using vision cover
 		local nAttackAllyList = J.GetNearbyHeroes(bot, 1500, false, BOT_MODE_ATTACK )
 		if botHP < ( 0.15 + 0.24 * nEnemyCount )
 			and #nAttackAllyList == 0
@@ -5395,7 +5395,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		end
 
 
-		--第三种情况:只有一个敌人直接T回家
+		--[Translated from Chinese] Case 3: only one enemy -> TP straight home
 		if ( botHP < 0.34 or botHP + botMP < 0.43 )
 			and #nAttackAllyList == 0
 			and bot:GetLevel() >= 9
@@ -5436,7 +5436,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--TP出去发育
+	--[Translated from Chinese] TP out to farm
 	if nMode == BOT_MODE_FARM
 		and bot:DistanceFromFountain() < 800
 		and not X.IsBaseTowerDestroyed()
@@ -5480,7 +5480,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--TP发育带线
+	--[Translated from Chinese] TP to farm and push the lane
 	if bot:GetLevel() >= 10
 		and nMode ~= BOT_MODE_ROSHAN
 		and not X.IsBaseTowerDestroyed()
@@ -5563,13 +5563,13 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 	end
 
 
-	--支援团战和守家
+	--[Translated from Chinese] support teamfights and defend base
 	if bot:GetLevel() > 10
 		and nMode ~= BOT_MODE_SECRET_SHOP
 		and nMode ~= BOT_MODE_ROSHAN
 		and nMode ~= BOT_MODE_ATTACK
 		and ( botTarget == nil or not botTarget:IsHero() )
-		--and J.GetAllyCount( bot, 1600 ) <= 3 --守护遗迹bug
+		--and J.GetAllyCount( bot, 1600 ) <= 3 --[Translated from Chinese] guard the ancientbug
 	then
 		local nNearEnemyList = J.GetNearbyHeroes(bot, 1400, true, BOT_MODE_NONE )
 		local nTeamFightLocation = J.GetTeamFightLocation( bot )
@@ -5639,7 +5639,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 			end
 		end
 
-		--守护遗迹
+		--[Translated from Chinese] guard the ancient
 		local nAncient = GetAncient( team )
 		if bot:GetLevel() >= 15	
 			and #nNearEnemyList == 0
@@ -5707,7 +5707,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 
 	end
 
-	--回复状态
+	--[Translated from Chinese] restore HP/mana
 	if ( botHP + botMP < 0.3 or botHP < 0.2 )
 		and bot:GetLevel() >= 6
 		and botName ~= 'npc_dota_hero_huskar'
@@ -5753,7 +5753,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		end
 	end
 
-	--血魔大
+	--[Translated from Chinese] Bloodseeker ult (Rupture)
 	if bot:HasModifier( 'modifier_bloodseeker_rupture' ) and nEnemyCount <= 1
 		and J.GetModifierTime( bot, "modifier_bloodseeker_rupture" ) >= 3.1
 	then
@@ -5784,7 +5784,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		end
 	end
 
-	--处理特殊情况一
+	--[Translated from Chinese] handle special case 1
 	if X.IsFarmingAlways( bot )
 	then
 		tpLoc = GetAncient( team ):GetLocation()
@@ -5805,7 +5805,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 		return BOT_ACTION_DESIRE_HIGH, tpLoc, sCastType, sCastMotive
 	end
 
-	--处理特殊情况二
+	--[Translated from Chinese] handle special case 2
 	if J.IsStuck( bot ) --and nEnemyCount == 0
 	then
 		tpLoc = GetAncient( team ):GetLocation()
@@ -5839,7 +5839,7 @@ X.ConsiderItemDesire["item_tpscroll"] = function( hItem )
 end
 
 
---骨灰
+--[Translated from Chinese] Urn of Shadows
 X.ConsiderItemDesire["item_urn_of_shadows"] = function( hItem )
 
 	if hItem:GetCurrentCharges() == 0 then return BOT_ACTION_DESIRE_NONE end
@@ -5860,7 +5860,7 @@ X.ConsiderItemDesire["item_urn_of_shadows"] = function( hItem )
 				and not botTarget:HasModifier( "modifier_item_spirit_vessel_damage" )
 				and not botTarget:HasModifier( "modifier_arc_warden_tempest_double" )
 				and ( J.GetHP( botTarget ) < 0.95 or J.IsInRange( bot, botTarget, 700 ) ))
-			or botTarget:HasModifier( "modifier_invoker_cold_snap_freeze" ) -- 配合急速冷却
+			or botTarget:HasModifier( "modifier_invoker_cold_snap_freeze" ) -- [Translated from Chinese] combo with Cold Snap
 		) then
 			hEffectTarget = botTarget
 			sCastMotive = "进攻:"..J.Chat.GetNormName( hEffectTarget )
@@ -5907,7 +5907,7 @@ X.ConsiderItemDesire["item_urn_of_shadows"] = function( hItem )
 
 end
 
---纷争
+--[Translated from Chinese] Disperser
 X.ConsiderItemDesire["item_veil_of_discord"] = function( hItem )
 
 	local nCastRange = 900
@@ -5931,7 +5931,7 @@ end
 
 
 
---真眼
+--[Translated from Chinese] Sentry (True Sight)
 local nLastCheckSentryTime = 0
 X.ConsiderItemDesire["item_ward_sentry"] = function( hItem )
 
@@ -5943,7 +5943,7 @@ X.ConsiderItemDesire["item_ward_sentry"] = function( hItem )
 	local nAllyTowerList = bot:GetNearbyTowers( 1200, false )
 
 
-	--进攻时对拥有隐身能力的敌人使用
+	--[Translated from Chinese] when attacking, use on enemies with invisibility
 	if J.IsGoingOnSomeone( bot )
 		and #nInRangeEnmyList >= 1
 	then
@@ -5972,7 +5972,7 @@ X.ConsiderItemDesire["item_ward_sentry"] = function( hItem )
 end
 
 
---GG树
+--[Translated from Chinese] GG branch
 local lastKACount = -1
 X.ConsiderItemDesire["item_ironwood_tree"] = function( hItem )
 
@@ -5995,7 +5995,7 @@ X.ConsiderItemDesire["item_ironwood_tree"] = function( hItem )
 
 end
 
---精华指环
+--[Translated from Chinese] Essence Ring
 X.ConsiderItemDesire["item_essence_ring"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 1000 then return 0 end
@@ -6196,7 +6196,7 @@ X.ConsiderItemDesire["item_riftshadow_prism"] = function( hItem )
 	return BOT_ACTION_DESIRE_NONE
 end
 
---网虫腿
+--[Translated from Chinese] Spiderling Legs (neutral)
 X.ConsiderItemDesire["item_spider_legs"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_phase_boots"]( hItem )
@@ -6204,7 +6204,7 @@ X.ConsiderItemDesire["item_spider_legs"] = function( hItem )
 end
 
 
---闪灵
+--[Translated from Chinese] Wraith item (neutral)
 X.ConsiderItemDesire["item_flicker"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 600 or bot:IsRooted() then return BOT_ACTION_DESIRE_NONE end
@@ -6241,7 +6241,7 @@ X.ConsiderItemDesire["item_flicker"] = function( hItem )
 
 end
 
---幻术师披风
+--[Translated from Chinese] Illusionist's Cape (neutral)
 X.ConsiderItemDesire["item_illusionsts_cape"] = function( hItem )
 
 	local nCastRange = 800
@@ -6261,14 +6261,14 @@ X.ConsiderItemDesire["item_illusionsts_cape"] = function( hItem )
 
 end
 
---灵犀角
+--[Translated from Chinese] Spirit Horn (neutral)
 -- X.ConsiderItemDesire["item_minotaur_horn"] = function( hItem )
 
 -- 	return X.ConsiderItemDesire["item_black_king_bar"]( hItem )
 
 -- end
 
---林地神行靴
+--[Translated from Chinese] Woodland Striders (neutral)
 X.ConsiderItemDesire["item_woodland_striders"] = function( hItem )
 
 	if bot:DistanceFromFountain() < 600 then return 0 end
@@ -6290,7 +6290,7 @@ X.ConsiderItemDesire["item_woodland_striders"] = function( hItem )
 
 end
 
---堕天斧
+--[Translated from Chinese] Fallen Sky (neutral)
 X.ConsiderItemDesire["item_fallen_sky"] = function( hItem )
 
 	local nCastRange = 1600
@@ -6346,7 +6346,7 @@ X.ConsiderItemDesire["item_fallen_sky"] = function( hItem )
 
 end
 
---机械之心
+--[Translated from Chinese] Mechanical Heart (neutral)
 X.ConsiderItemDesire["item_ex_machina"] = function( hItem )
 
 	local nCastRange = 800
@@ -6385,7 +6385,7 @@ X.ConsiderItemDesire["item_ex_machina"] = function( hItem )
 
 end
 
---风暴宝器
+--[Translated from Chinese] Stormcrafter (neutral)
 X.ConsiderItemDesire["item_stormcrafter"] = function( hItem )
 
 	local nCastRange = 300 + aetherRange
@@ -6418,7 +6418,7 @@ X.ConsiderItemDesire["item_stormcrafter"] = function( hItem )
 
 end
 
---缚灵索
+--[Translated from Chinese] Soul-binding cord (neutral)
 X.ConsiderItemDesire["item_gungir"] = function( hItem )
 	local nInRangeEnemy = J.GetEnemiesNearLoc(bot:GetLocation(), 1000)
 	for _, enemyHero in pairs(nInRangeEnemy)
@@ -6438,7 +6438,7 @@ X.ConsiderItemDesire["item_gungir"] = function( hItem )
 
 end
 
---杂技玩具
+--[Translated from Chinese] Acrobat's toy (neutral)
 X.ConsiderItemDesire["item_pogo_stick"] = function( hItem )
 
 	local nCastRange = 1000
@@ -6447,7 +6447,7 @@ X.ConsiderItemDesire["item_pogo_stick"] = function( hItem )
 	local sCastMotive = nil
 	local nInRangeEnmyList = J.GetNearbyHeroes(bot, nCastRange, true, BOT_MODE_NONE )
 
-	--追击敌人
+	--[Translated from Chinese] chase the enemy
 	if J.IsGoingOnSomeone( bot )
 	then
 		if J.IsValidHero( botTarget )
@@ -6461,7 +6461,7 @@ X.ConsiderItemDesire["item_pogo_stick"] = function( hItem )
 		end
 	end
 	
-	--撤退了推自己
+	--[Translated from Chinese] when retreating, Force Staff self
 	if ( nMode == BOT_MODE_RETREAT and bot:GetActiveModeDesire() > BOT_MODE_DESIRE_HIGH )
 	then
 		
@@ -6480,7 +6480,7 @@ X.ConsiderItemDesire["item_pogo_stick"] = function( hItem )
 end
 
 
---仙灵榴弹
+--[Translated from Chinese] Faerie grenade
 X.ConsiderItemDesire["item_paintball"] = function( hItem )
 
 	local nCastRange = 900 + aetherRange
@@ -6505,7 +6505,7 @@ X.ConsiderItemDesire["item_paintball"] = function( hItem )
 end
 
 
---行巫之祸
+--[Translated from Chinese] Witch's bane (neutral)
 X.ConsiderItemDesire["item_heavy_blade"] = function( hItem )
 
 	local nCastRange = 500
@@ -6515,7 +6515,7 @@ X.ConsiderItemDesire["item_heavy_blade"] = function( hItem )
 	local nInRangeEnmyList = J.GetNearbyHeroes(bot, nCastRange, true, BOT_MODE_NONE )
 
 
-	--驱散友军
+	--[Translated from Chinese] dispel allies
 	for i = 1, #GetTeamPlayers( GetTeam() )
 	do 
 		local npcAlly = GetTeamMember( i )
@@ -6540,7 +6540,7 @@ X.ConsiderItemDesire["item_heavy_blade"] = function( hItem )
 	end
 	
 		
-	--驱散敌军
+	--[Translated from Chinese] dispel enemies
 	if J.IsGoingOnSomeone( bot )
 	then
 		if J.IsValidHero( botTarget )
@@ -6564,7 +6564,7 @@ X.ConsiderItemDesire["item_heavy_blade"] = function( hItem )
 
 end
 
---亡魂胸针
+--[Translated from Chinese] Revenant's Brooch
 X.ConsiderItemDesire["item_revenants_brooch"] = function( hItem )
 
 	local nCastRange = bot:GetAttackRange() + 100
@@ -6590,7 +6590,7 @@ X.ConsiderItemDesire["item_revenants_brooch"] = function( hItem )
 end
 
 
---怨灵之契
+--[Translated from Chinese] Wraith Pact
 X.ConsiderItemDesire["item_wraith_pact"] = function( hItem )
 
 	local nCastRange = 200 + aetherRange
@@ -6618,7 +6618,7 @@ X.ConsiderItemDesire["item_wraith_pact"] = function( hItem )
 end
 
 
---宽容之鞋
+--[Translated from Chinese] Boots of Bearing
 X.ConsiderItemDesire["item_boots_of_bearing"] = function( hItem )
 
 	return X.ConsiderItemDesire["item_ancient_janggo"]( hItem )
@@ -6626,7 +6626,7 @@ X.ConsiderItemDesire["item_boots_of_bearing"] = function( hItem )
 end
 
 
---新物品
+--[Translated from Chinese] New items
 X.ConsiderItemDesire["item_new"] = function( hItem )
 
 	local nCastRange = 300 + aetherRange
@@ -6682,7 +6682,7 @@ X.ConsiderItemDesire['item_pavise'] = function(item)
 	local nNearAllyList = J.GetNearbyHeroes(bot, nCastRange, false, BOT_MODE_NONE )
 	local health = bot:OriginalGetHealth() / bot:OriginalGetMaxHealth()
 
-	--对可能被作为敌方目标的队友使用
+	--[Translated from Chinese] use on an ally likely to be targeted by the enemy
 	for _, npcAlly in pairs( nNearAllyList )
 	do
 		if J.IsValidHero( npcAlly )

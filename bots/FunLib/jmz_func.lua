@@ -1,9 +1,6 @@
 local J = {}
 
--- Global mode hysteresis: give the currently-active mode a small "incumbency" bonus so a
--- rival mode must *clearly* beat it to take over. Prevents 1-frame flip-flopping between
--- near-equal modes -- the "bot runs back and forth / can't commit" jitter. Deliberately NOT
--- applied to retreat / panic-defend, which must be able to take over instantly.
+-- Incumbency bonus for the active mode; damps 1-frame mode flip-flopping. Not on retreat.
 J.MODE_HYSTERESIS = 0.06
 function J.ApplyModeHysteresis(bot, thisMode, desire)
 	if desire > BOT_MODE_DESIRE_NONE and bot:GetActiveMode() == thisMode then
@@ -12,9 +9,7 @@ function J.ApplyModeHysteresis(bot, thisMode, desire)
 	return desire
 end
 
--- Estimate total incoming damage to `bot` over `horizon` seconds from enemy heroes that are
--- actually threatening it (attacking / chasing / within attack range). Feeds predictive
--- retreat: leave before the burst lands instead of reacting to already-low HP.
+-- Incoming damage to bot over `horizon`s from enemy heroes committing to it (predictive retreat).
 function J.GetIncomingHeroDamage(bot, horizon)
 	local total = 0
 	local nEnemies = J.GetNearbyHeroes(bot, 1400, true, BOT_MODE_NONE)
@@ -22,8 +17,7 @@ function J.GetIncomingHeroDamage(bot, horizon)
 		if J.IsValidHero(enemy)
 		and not J.IsSuspiciousIllusion(enemy)
 		and (enemy:GetAttackTarget() == bot
-			or J.IsChasingTarget(enemy, bot)
-			or J.IsInRange(bot, enemy, enemy:GetAttackRange() + 200))
+			or J.IsChasingTarget(enemy, bot))
 		then
 			local dmg = enemy:GetEstimatedDamageToTarget(true, bot, horizon, DAMAGE_TYPE_ALL)
 			total = total + bot:GetActualIncomingDamage(dmg, DAMAGE_TYPE_ALL)
@@ -188,7 +182,7 @@ function J.HasMovableUndyingModifier(botTarget, nDelay)
     return false
 end
 
---友军生物数量
+-- [Translated from Chinese] Allied unit count
 function J.GetUnitAllyCountAroundEnemyTarget( target, nRadius )
 
 	local targetLoc = target:GetLocation()
@@ -200,7 +194,7 @@ function J.GetUnitAllyCountAroundEnemyTarget( target, nRadius )
 end
 
 
---敌军生物数量
+-- [Translated from Chinese] Enemy unit count
 function J.GetAroundTargetEnemyUnitCount( target, nRadius )
 	local targetLoc = target:GetLocation()
 	return J.GetAroundTargetLocEnemyUnitCount( targetLoc, nRadius )
@@ -212,7 +206,7 @@ function J.GetAroundTargetLocEnemyUnitCount( targetLoc, nRadius )
 	return heroCount + creepCount
 end
 
---敌军英雄数量
+-- [Translated from Chinese] Enemy hero count
 function J.GetAroundTargetEnemyHeroCount( target, nRadius )
 
 	return J.GetNearbyAroundLocationUnitCount( true, true, nRadius, target:GetLocation() )
@@ -220,7 +214,7 @@ function J.GetAroundTargetEnemyHeroCount( target, nRadius )
 end
 
 
---通用数量
+-- [Translated from Chinese] Generic count
 function J.GetNearbyAroundLocationUnitCount( bEnemy, bHero, nRadius, vLoc )
 	-- local cacheKey = 'GetNearbyAroundLocationUnitCount'..tostring(nRadius) ..'-'..tostring(bEnemy)..'-'..tostring(bHero)..'-'..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
@@ -1078,7 +1072,7 @@ function J.CanCastOnTargetAdvanced( npcTarget )
 
 end
 
---加入时间后的进阶函数
+-- [Translated from Chinese] Advanced function that factors in time
 function J.CanCastUnitSpellOnTarget( npcTarget, nDelay )
 
 	for _, modifier in pairs( J.Buff["hero_has_spell_shield"] )
@@ -1105,7 +1099,7 @@ function J.CanKillTarget( npcTarget, dmg, dmgType )
 end
 
 
---未计算技能增强
+-- [Translated from Chinese] Does not account for ability amplification
 function J.WillKillTarget( npcTarget, dmg, dmgType, nDelay )
 
 	local targetHealth = npcTarget:GetHealth() + npcTarget:GetHealthRegen() * nDelay + 0.8
@@ -1119,7 +1113,7 @@ function J.WillKillTarget( npcTarget, dmg, dmgType, nDelay )
 end
 
 
---未计算技能增强
+-- [Translated from Chinese] Does not account for ability amplification
 function J.WillMixedDamageKillTarget( npcTarget, nPhysicalDamge, nMagicalDamage, nPureDamage, nDelay )
 
 	local targetHealth = npcTarget:GetHealth() + npcTarget:GetHealthRegen() * nDelay + 0.8
@@ -1138,7 +1132,7 @@ function J.WillMixedDamageKillTarget( npcTarget, nPhysicalDamge, nMagicalDamage,
 
 end
 
---计算了技能增强
+-- [Translated from Chinese] Accounts for ability amplification
 function J.WillMagicKillTarget( bot, npcTarget, dmg, nDelay )
 
 	local nDamageType = DAMAGE_TYPE_MAGICAL
@@ -1211,7 +1205,7 @@ function J.HasForbiddenModifier( npcTarget )
 			end
 		end
 		
-		-- 有的玩家太菜了，特地加一个判断让这个玩家舒服一点
+		-- [Translated from Chinese] Some players are quite weak, so add a check to make it easier for them
 		if not npcTarget:IsBot()
 		then
 			local nID = npcTarget:GetPlayerID()
@@ -1903,7 +1897,7 @@ function J.IsWillBeCastUnitTargetSpell( bot, nRadius )
 						else
 							local nCycle = npcEnemy:GetAnimCycle()
 							local nPoint = nAbility:GetCastPoint()
-							if nCycle > 0.1 and nPoint * ( 1 - nCycle ) < 0.27 --极限时机0.26
+							if nCycle > 0.1 and nPoint * ( 1 - nCycle ) < 0.27 -- [Translated from Chinese] tightest timing 0.26
 							then
 								return true
 							end
@@ -1991,7 +1985,7 @@ function J.GetKillTarget()
 end
 
 
---可躲避敌方非攻击弹道
+-- [Translated from Chinese] Can dodge enemy non-attack projectiles
 function J.IsProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2016,7 +2010,7 @@ function J.IsProjectileIncoming( bot, range )
 end
 
 
---可反弹敌方非攻击弹道
+-- [Translated from Chinese] Can reflect enemy non-attack projectiles
 function J.IsUnitTargetProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2045,7 +2039,7 @@ function J.IsUnitTargetProjectileIncoming( bot, range )
 end
 
 
---将被眩晕的弹道
+-- [Translated from Chinese] Projectiles that will be stunned
 function J.IsStunProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2065,7 +2059,7 @@ function J.IsStunProjectileIncoming( bot, range )
 end
 
 
---攻击弹道
+-- [Translated from Chinese] Attack projectiles
 function J.IsAttackProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2083,7 +2077,7 @@ function J.IsAttackProjectileIncoming( bot, range )
 end
 
 
---非攻击敌方弹道
+-- [Translated from Chinese] Enemy non-attack projectiles
 function J.IsNotAttackProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2106,7 +2100,7 @@ function J.IsNotAttackProjectileIncoming( bot, range )
 end
 
 
---以下可少算但不可多算
+-- [Translated from Chinese] Below: may under-count but must not over-count
 function J.GetAttackProDelayTime( bot, nCreep )
 	if nCreep == nil then
 		print('[ERROR] nil creep target')
@@ -2173,7 +2167,7 @@ function J.GetAttackProDelayTime( bot, nCreep )
 end
 
 
---当前点 * 攻击间隔 / 1.0 = 当前时
+-- [Translated from Chinese] current point * attack interval / 1.0 = current time
 function J.GetCreepAttackActivityWillRealDamage( nUnit, nTime )
 
 	local bot = GetBot()
@@ -2925,7 +2919,7 @@ function J.SetQueuePtToINT( bot, bSoulRingUsed )
 
 end
 
--- 动力鞋/假腿状态
+-- [Translated from Chinese] Power Treads / Phase Boots state
 function J.IsPTReady( bot, status )
 
 	if not bot:IsAlive()

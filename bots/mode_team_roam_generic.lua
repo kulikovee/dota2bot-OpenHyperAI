@@ -1663,7 +1663,7 @@ function TrySellOrDropItem()
 	then
 		lastCheckBotToDropTime = DotaTime()
 
-		-- 再尝试丢/卖掉
+		-- [Translated from Chinese] Try to drop/sell it again
 		if bot:GetLevel() >= 6 and bot:GetNetWorth() >= 14000 and Utils.CountBackpackEmptySpace(bot) <= 1 then
 			for i = 1, #Item['tEarlyConsumableItem']
 			do

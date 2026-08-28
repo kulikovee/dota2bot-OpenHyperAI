@@ -24,7 +24,7 @@ function GetDesire()
 end
 function GetDesireHelper()
 
-	-- 如果在打高地 就别撤退去干别的
+	-- [Translated from Chinese] If pushing high ground, don't peel off to do something else
 	if J.Utils.IsTeamPushingSecondTierOrHighGround(bot) then
 		return BOT_MODE_DESIRE_NONE
 	end
@@ -113,7 +113,7 @@ function Think()
 	
 end
 
---这些是AI会主动走到商店出售的物品
+-- [Translated from Chinese] Items the AI will actively walk to the shop to sell
 function X.HaveItemToSell()
 	local earlyGameItem = {
 		 "item_clarity",

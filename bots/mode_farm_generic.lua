@@ -1046,7 +1046,7 @@ function X.ShouldRun(bot)
 				
 	end
 	
-	-- 前期线上别顶着小兵打太凶
+	-- [Translated from Chinese] Early game: don't fight too hard while taking creep aggro in lane
 	if botLevel < 5
 	and bot:WasRecentlyDamagedByCreep(1)
 	and J.GetHP(bot) < 0.7
@@ -1110,7 +1110,7 @@ function X.ShouldRun(bot)
 	end
 	
 
-	-- 前期谨慎冲塔
+	-- [Translated from Chinese] Early game: be cautious diving towers
 	if botLevel <= 10 and DotaTime() > 0
 		and (#hEnemyHeroList > 0 or bot:GetHealth() < 700)
 	then

@@ -369,6 +369,8 @@ function WeightedEnemiesAroundLocation(vLoc, nRadius)
             local name = unit:GetUnitName()
             if jmz.IsValidHero(unit) and not jmz.IsSuspiciousIllusion(unit) then
                 count = count + (jmz.IsCore(unit) and 1 or 0.5)
+            elseif jmz.IsSuspiciousIllusion(unit) then
+                count = count + 0.3
             elseif string.find(name, "upgraded_mega") ~= nil then
                 count = count + 0.6
             elseif string.find(name, "upgraded") ~= nil then

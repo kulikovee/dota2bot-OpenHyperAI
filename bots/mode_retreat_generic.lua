@@ -360,12 +360,14 @@ function GetDesireHelper()
         nAllyNearbyCount = nAllyNearbyCount + 1
     end
 
-    -- Predictive retreat: if the enemy heroes actually threatening me can drop my HP below a
-    -- survivable floor within the next few seconds, leave NOW -- while I still have the HP and
-    -- distance to escape -- instead of reacting once HP has already cratered (the "died while
-    -- retreating, too late" case). Only fires when we are not winning the fight; squishier
-    -- non-cores bail a little earlier. Horizon/floors are tuning knobs.
-    if #nEnemyHeroes >= 1 and not bWeAreStronger then
+    -- Skip if self-sustaining enough to keep fighting (Slark Shadow Dance, grave/promise).
+    local hShadowDance = bot:GetAbilityByName('slark_shadow_dance')
+    local bSelfSustain = bot:HasModifier('modifier_dazzle_shallow_grave')
+        or bot:HasModifier('modifier_oracle_false_promise_timer')
+        or bot:HasModifier('modifier_slark_shadow_dance')
+        or (hShadowDance ~= nil and J.CanCastAbility(hShadowDance))
+    -- Predictive retreat: bail before projected HP (after enemy burst) drops below a survivable floor.
+    if #nEnemyHeroes >= 1 and not bWeAreStronger and not bSelfSustain then
         local horizon = 3.0
         local incoming = J.GetIncomingHeroDamage(bot, horizon)
         if incoming > 0 then
