@@ -14,10 +14,14 @@ local bDebugMode = ( 1 == 10 )  -- flip to (1 == 1) to log phase transitions
 local GATE_TIME       = 20 * 60   -- turbo-adjusted seconds before coordination engages
 local PLAN_TTL        = 0.2       -- shared recompute cadence
 local FOCUS_RANGE     = 2500      -- an ally must be this close to a candidate to focus it
-local MIN_PUSH_ALLIES = 3         -- below this we regroup instead of pressing a push
 local MIN_GANK_SCORE  = 0         -- don't commit the team to a target scoring below this
 local PREFERRED_LANE  = LANE_MID  -- push the middle by default; central and quickest to rax
 local DEFEND_THREAT   = 0.8       -- native defend-lane desire that counts as a base emergency
+
+-- A push is only worth it on a real, lasting man-advantage.
+local ADVANTAGE_MIN_DOWN    = 2   -- enemies that must be dead before we commit to a push
+local ADVANTAGE_CONFIRM_SEC = 2.0 -- ...and stay dead this long, so a buyback / instant respawn
+                                  --    (both hidden from the bot API) pops the count back up first
 
 -- Initiation ownership (conservative, fail-open, single toggle).
 local ENABLE_INITIATION_HOLD = true
@@ -54,17 +58,17 @@ local SPLIT_HEROES = {
     npc_dota_hero_lone_druid = true, npc_dota_hero_weaver = true,
 }
 
-X.REGROUP_DESIRE      = 0.65      -- retreat floor while regrouping
 X.DEFEND_BOOST        = 0.9       -- defend-lane floor while collapsing as a team
 
 local state = {
-    phase     = 'IDLE',           -- 'IDLE' | 'GANK' | 'PUSH' | 'DEFEND' | 'REGROUP'
+    phase     = 'IDLE',           -- 'IDLE' | 'GANK' | 'PUSH' | 'DEFEND'
     target    = nil,              -- enemy hero to focus during GANK
     lane      = nil,              -- lane to push (PUSH) or defend (DEFEND)
     pushBoost = PUSH_BOOST_BASE,  -- desire floor for the push lane
     initiator = nil,              -- ally designated to engage first during GANK
 }
 local lastPlanTime = -1
+local advantageSince = nil  -- when the current 2-man advantage began (buyback confirm timer)
 
 -- Per-engagement initiation bookkeeping. `released` latches once the initiator
 -- commits (or times out) so the team never re-holds on the same target.
@@ -177,8 +181,9 @@ local function ConfigureFromDraft()
         if SPLIT_HEROES[n]  then splitters = splitters + 1 end
     end
 
+    -- Never engage before 20 min (hard rule), so a deathball only pushes *harder*,
+    -- not earlier; a scaling lineup groups even later.
     if pushers >= 2 and pushers > splitters then
-        GATE_TIME       = 15 * 60
         PUSH_BOOST_BASE = 0.90
     elseif splitters >= 2 and splitters > pushers then
         GATE_TIME       = 25 * 60
@@ -191,14 +196,12 @@ local function ConfigureFromDraft()
     end
 end
 
--- Level-triggered on the current alive counts, so it is stable and needs no
--- edge tracking:
---   * thin & outnumbered -> REGROUP (pull home until the team recovers)
---   * base emergency      -> DEFEND together on the threatened lane
---   * all 5 enemies up    -> GANK the most important reachable enemy hero
---   * a man-advantage     -> PUSH together (preferably mid) while it lasts
---   * otherwise           -> IDLE (farm / rotate)
--- Nothing engages before GATE_TIME.
+-- Hard precondition: the coordinator engages ONLY past GATE_TIME (>= 20 min) with
+-- all 5 allies alive. The moment an ally dies it disengages (IDLE) and bots fall
+-- back to their own mode logic. Once engaged:
+--   * base emergency          -> DEFEND together on the threatened lane
+--   * sustained 2-man+ lead    -> PUSH together (preferably mid), sized to the lead
+--   * otherwise                -> GANK the most important reachable enemy hero
 function X.GetPlan()
     local now = DotaTime()
     if now - lastPlanTime < PLAN_TTL then return state end
@@ -214,29 +217,30 @@ function X.GetPlan()
     local defLane, defDesire = J.GetMostDefendLaneDesire()
     state.initiator = nil  -- only meaningful during GANK; UpdateInitiation may set it
 
-    if gs.currentTime < GATE_TIME then
+    if gs.currentTime < GATE_TIME or allyAlive < 5 then
+        -- Not past the gate, or a teammate is down: coordinator stays off.
+        advantageSince = nil
         state.phase, state.target, state.lane = 'IDLE', nil, nil
-    elseif allyAlive < MIN_PUSH_ALLIES and enemyAlive > allyAlive then
-        -- Down a fight and outnumbered: pull back rather than feed one at a time.
-        state.phase, state.target, state.lane = 'REGROUP', nil, nil
-    elseif defDesire >= DEFEND_THREAT then
-        -- A high-value building is under real threat: everyone collapses on it.
-        state.phase, state.target, state.lane = 'DEFEND', nil, defLane
-    elseif enemyAlive >= 5 then
-        -- No pickoff yet: only commit to a gank at full strength.
-        if allyAlive >= 5 then
+    else
+        -- Track how long we've held a >=2-man lead; a buyback / instant respawn
+        -- pops enemyAlive back up and resets this before the confirm window.
+        local enoughDown = (5 - enemyAlive) >= ADVANTAGE_MIN_DOWN
+        advantageSince = enoughDown and (advantageSince or now) or nil
+        local pushConfirmed = enoughDown and (now - advantageSince) >= ADVANTAGE_CONFIRM_SEC
+
+        if defDesire >= DEFEND_THREAT then
+            -- A high-value building is under real threat: everyone collapses on it.
+            state.phase, state.target, state.lane = 'DEFEND', nil, defLane
+        elseif pushConfirmed then
+            -- Real, lasting man-advantage: push together, sized to the lead.
+            state.phase, state.target = 'PUSH', nil
+            state.lane      = ChoosePushLane()
+            state.pushBoost = PushBoostFor(allyAlive, enemyAlive)
+        else
+            -- Full team up, no confirmed advantage: hunt for a (second) pickoff.
             state.phase, state.target, state.lane = 'GANK', PickFocusTarget(), nil
             UpdateInitiation(state.target, now)
-        else
-            state.phase, state.target, state.lane = 'IDLE', nil, nil
         end
-    elseif allyAlive >= MIN_PUSH_ALLIES then
-        -- Man-advantage in hand: press a lane together, sized to the lead.
-        state.phase, state.target = 'PUSH', nil
-        state.lane      = ChoosePushLane()
-        state.pushBoost = PushBoostFor(allyAlive, enemyAlive)
-    else
-        state.phase, state.target, state.lane = 'IDLE', nil, nil
     end
 
     if bDebugMode and state.phase ~= prevPhase then
@@ -296,10 +300,6 @@ function X.GetGankRally()
         return GetLaneFrontLocation(GetTeam(), LANE_MID, 0)
     end
     return nil
-end
-
-function X.ShouldRegroup()
-    return X.GetPlan().phase == 'REGROUP'
 end
 
 -- True for every ganker except the designated initiator, while the team waits

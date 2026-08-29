@@ -21,16 +21,19 @@ IDLE ───────────────────────► GA
 - **GANK**: all 5 enemies up → the team collapses on the highest-value reachable
   enemy hero (`J.ScoreEnemyTarget`, which already weights `HeroTargetPriority`).
   Requires all 5 allies alive to commit.
-- **PUSH**: as soon as we have a man-advantage (any enemy dead), the team pushes
-  **mid by default** while the advantage lasts. Drops back to IDLE if we fall
-  below 3 alive.
-- **Re-gank rule**: the instant all 5 enemies are alive again, PUSH stops and the
-  team returns to ganking. Decision is level-triggered on live alive-counts, so
-  it is stable without edge tracking.
+- **PUSH**: only on a **real, lasting man-advantage** — ≥2 enemies dead
+  (`ADVANTAGE_MIN_DOWN`) and held for `ADVANTAGE_CONFIRM_SEC` (2s). The confirm
+  window is the buyback proxy: a bought-back / instantly-respawned enemy pops
+  `aliveEnemyCount` back up and cancels the push before it starts (enemy buyback
+  is hidden from the bot API). A lone pickoff is **not** enough — the team keeps
+  ganking for a second kill. Push lane is mid by default, boost sized to the lead.
+- **Re-gank rule**: the instant the advantage drops below 2 (respawn/buyback),
+  PUSH stops and the team returns to ganking.
 
-Two guard phases sit above the loop, evaluated in priority order each tick:
-**REGROUP** (thin & outnumbered → pull home) outranks everything, then **DEFEND**
-(a base emergency → collapse on the threatened lane), then GANK / PUSH / IDLE.
+**Hard precondition:** the coordinator engages *only* past 20:00 (turbo-adjusted)
+**and** with all 5 allies alive. If any ally is dead — or before 20:00 — it stays
+IDLE and bots use their own mode logic. One guard phase sits above the loop:
+**DEFEND** (a base emergency → collapse on the threatened lane) outranks GANK / PUSH.
 
 **Files / hooks:**
 - `bots/FunLib/aba_team_coordination.lua` — the blackboard (`X.GetPlan`,
@@ -71,12 +74,12 @@ Make the two core phases smarter without adding new objectives. (No Roshan.)
 respawns (5v5) the team disengages and re-groups to gank rather than diving the
 tier-2/3 tower.
 
-## Phase 2 — Regroup discipline (SHIPPED)
+## Phase 2 — Regroup discipline
 
 | Item | Status | Notes |
 |------|--------|-------|
-| **REGROUP phase** — thin & outnumbered late game → pull home | ✅ | `ShouldRegroup()` + `REGROUP_DESIRE` floor in `mode_retreat_generic`. Triggers when `allyAlive < 3` and outnumbered. |
-| **Defend-together** — collapse on a threatened high-value building | ✅ `GetDefendLane()` | `DEFEND` phase when native `GetMostDefendLaneDesire ≥ 0.8`; boosts `aba_defend.GetDefendDesire` on that lane to 0.9 so the whole team rotates. |
+| **REGROUP phase** | ❌ removed | Superseded by the hard rule "coordinator off when any ally is dead." REGROUP activated *because* allies were dead, so it conflicted; bots now use their own retreat logic when down a man. |
+| **Defend-together** — collapse on a threatened high-value building | ✅ `GetDefendLane()` | `DEFEND` phase when native `GetMostDefendLaneDesire ≥ 0.8` **and** all 5 alive; boosts `aba_defend.GetDefendDesire` on that lane to 0.9. |
 
 Acceptance: after the team drops from 5 to 2 alive, no bot walks alone into the
 enemy-held lane; desire routes them to fountain/base until the count recovers.
@@ -113,7 +116,7 @@ left out of v1 to keep the blast radius small.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| **Draft-aware win condition** | ✅ `ConfigureFromDraft()` | Self-configuring: on the first plan after all 5 allies spawn, classifies the lineup. Deathball (≥2 pushers) → `GATE_TIME` 15:00, `PUSH_BOOST_BASE` 0.90; scaling/split (≥2 splitters) → 25:00, 0.82; else defaults (20:00, 0.85). No external hook needed. |
+| **Draft-aware win condition** | ✅ `ConfigureFromDraft()` | Self-configuring on the first plan after all 5 allies spawn. Because the 20:00 gate is now a hard floor, a deathball (≥2 pushers) only pushes *harder* (`PUSH_BOOST_BASE` 0.90), not earlier; scaling/split (≥2 splitters) groups *later* (25:00, 0.82); else defaults (20:00, 0.85). |
 | **Smoke-gank** | ✅ already covered | The existing `item_smoke_of_deceit` AI already fires `HIGH` in `BOT_MODE_TEAM_ROAM` with ≥2 grouped allies and no enemy near — exactly the GANK-rally state. A dedicated phase would duplicate it. |
 
 The archetype tables (`PUSHER_HEROES` / `SPLIT_HEROES`) live at the top of
