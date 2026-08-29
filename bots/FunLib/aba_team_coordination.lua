@@ -1,0 +1,313 @@
+-- Shared 5-man coordination blackboard.
+-- All bots on a team run in one Lua VM, so this module-level `state` is genuinely
+-- shared: every bot reads the same plan. Late game the team ganks the most
+-- important enemy hero at full strength, presses a man-advantage by pushing one
+-- lane together (preferably mid), and pulls back to regroup when outnumbered.
+
+local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
+local GlobalCache = require(GetScriptDirectory()..'/FunLib/global_cache')
+
+local X = {}
+
+local bDebugMode = ( 1 == 10 )  -- flip to (1 == 1) to log phase transitions
+
+local GATE_TIME       = 20 * 60   -- turbo-adjusted seconds before coordination engages
+local PLAN_TTL        = 0.2       -- shared recompute cadence
+local FOCUS_RANGE     = 2500      -- an ally must be this close to a candidate to focus it
+local MIN_PUSH_ALLIES = 3         -- below this we regroup instead of pressing a push
+local MIN_GANK_SCORE  = 0         -- don't commit the team to a target scoring below this
+local PREFERRED_LANE  = LANE_MID  -- push the middle by default; central and quickest to rax
+local DEFEND_THREAT   = 0.8       -- native defend-lane desire that counts as a base emergency
+
+-- Initiation ownership (conservative, fail-open, single toggle).
+local ENABLE_INITIATION_HOLD = true
+local INIT_RANGE        = 1400    -- initiator must be this close to the target to prime a hold
+local INIT_ENGAGE_DIST  = 700     -- initiator this close to target = committed, release the hold
+local INIT_HOLD_SECONDS = 2.5     -- hard cap: hold never lasts longer than this
+
+-- Advantage sizing: bigger man-advantage -> push harder / deeper.
+-- GATE_TIME and PUSH_BOOST_BASE are defaults; ConfigureFromDraft() may shift them
+-- once at the start of the game based on the team's lineup.
+local PUSH_BOOST_BASE = 0.85
+local PUSH_BOOST_STEP = 0.05
+local PUSH_BOOST_MAX  = 0.95
+
+-- Lineups that want to group and end the game early (siege / deathball / big ults).
+local PUSHER_HEROES = {
+    npc_dota_hero_death_prophet = true, npc_dota_hero_leshrac = true,
+    npc_dota_hero_pugna = true, npc_dota_hero_lycan = true,
+    npc_dota_hero_beastmaster = true, npc_dota_hero_furion = true,
+    npc_dota_hero_broodmother = true, npc_dota_hero_shadow_shaman = true,
+    npc_dota_hero_lich = true, npc_dota_hero_venomancer = true,
+    npc_dota_hero_dragon_knight = true, npc_dota_hero_luna = true,
+    npc_dota_hero_enchantress = true, npc_dota_hero_undying = true,
+    npc_dota_hero_tidehunter = true, npc_dota_hero_magnataur = true,
+    npc_dota_hero_enigma = true, npc_dota_hero_dark_seer = true,
+}
+
+-- Scaling carries / split-pushers that want farm and to group late.
+local SPLIT_HEROES = {
+    npc_dota_hero_spectre = true, npc_dota_hero_medusa = true,
+    npc_dota_hero_antimage = true, npc_dota_hero_terrorblade = true,
+    npc_dota_hero_naga_siren = true, npc_dota_hero_phantom_lancer = true,
+    npc_dota_hero_morphling = true, npc_dota_hero_faceless_void = true,
+    npc_dota_hero_lone_druid = true, npc_dota_hero_weaver = true,
+}
+
+X.REGROUP_DESIRE      = 0.65      -- retreat floor while regrouping
+X.DEFEND_BOOST        = 0.9       -- defend-lane floor while collapsing as a team
+
+local state = {
+    phase     = 'IDLE',           -- 'IDLE' | 'GANK' | 'PUSH' | 'DEFEND' | 'REGROUP'
+    target    = nil,              -- enemy hero to focus during GANK
+    lane      = nil,              -- lane to push (PUSH) or defend (DEFEND)
+    pushBoost = PUSH_BOOST_BASE,  -- desire floor for the push lane
+    initiator = nil,              -- ally designated to engage first during GANK
+}
+local lastPlanTime = -1
+
+-- Per-engagement initiation bookkeeping. `released` latches once the initiator
+-- commits (or times out) so the team never re-holds on the same target.
+local init = { target = nil, initiator = nil, holdStart = nil, released = false }
+
+local function ClosestAllyToLoc(loc)
+    local best, bestDist
+    for i in pairs(GetTeamPlayers(GetTeam())) do
+        local m = GetTeamMember(i)
+        if J.IsValidHero(m) and m:IsAlive() and not J.IsSuspiciousIllusion(m) then
+            local d = GetUnitToLocationDistance(m, loc)
+            if bestDist == nil or d < bestDist then
+                best, bestDist = m, d
+            end
+        end
+    end
+    return best, bestDist
+end
+
+-- Opportunistic best kill: score each enemy from the ally nearest to it, so the
+-- distance term in J.ScoreEnemyTarget stays meaningful, and take the global max.
+-- Returns nil when nothing scores above MIN_GANK_SCORE, so the team doesn't chase
+-- an out-of-reach target.
+local function PickFocusTarget()
+    local best, bestScore = nil, J.SCORE_INVALID_TARGET
+    for _, enemy in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+        if J.IsValidHero(enemy) and J.CanBeAttacked(enemy) then
+            local anchor, dist = ClosestAllyToLoc(enemy:GetLocation())
+            if anchor ~= nil and dist <= FOCUS_RANGE then
+                local score = J.ScoreEnemyTarget(anchor, enemy, nil)
+                if score > bestScore then
+                    best, bestScore = enemy, score
+                end
+            end
+        end
+    end
+    if bestScore < MIN_GANK_SCORE then return nil end
+    return best
+end
+
+-- Prefer mid, but divert to a lane whose tier-3 is already down (rax exposed).
+local function ChoosePushLane()
+    local enemyTeam = GetOpposingTeam()
+    if J.IsT3TowerDown(enemyTeam, LANE_MID) then return LANE_MID end
+    if J.IsT3TowerDown(enemyTeam, LANE_TOP) then return LANE_TOP end
+    if J.IsT3TowerDown(enemyTeam, LANE_BOT) then return LANE_BOT end
+    return PREFERRED_LANE
+end
+
+local function PushBoostFor(allyAlive, enemyAlive)
+    local advantage = allyAlive - enemyAlive
+    local boost = PUSH_BOOST_BASE + math.max(advantage - 1, 0) * PUSH_BOOST_STEP
+    return math.min(boost, PUSH_BOOST_MAX)
+end
+
+-- Designate a blink-ready ally nearest the target as the initiator. Sets
+-- state.initiator while the others should hold; latches `released` (fail-open)
+-- as soon as the initiator commits, no initiator exists, or the hold times out.
+local function UpdateInitiation(target, now)
+    state.initiator = nil
+    if not ENABLE_INITIATION_HOLD or not J.IsValidHero(target) then
+        init.target = nil
+        return
+    end
+
+    if target ~= init.target then          -- new focus: fresh engagement
+        init.target, init.initiator, init.holdStart, init.released = target, nil, nil, false
+    end
+    if init.released then return end
+
+    local best, bestDist
+    for i in pairs(GetTeamPlayers(GetTeam())) do
+        local m = GetTeamMember(i)
+        if J.IsValidHero(m) and m:IsAlive() and not J.IsSuspiciousIllusion(m)
+        and J.CanBlinkDagger(m) then
+            local d = GetUnitToUnitDistance(m, target)
+            if d <= INIT_RANGE and (bestDist == nil or d < bestDist) then
+                best, bestDist = m, d
+            end
+        end
+    end
+
+    if best == nil then                    -- nothing to wait for: engage now
+        init.released = true
+        return
+    end
+    if init.initiator ~= best then
+        init.initiator, init.holdStart = best, now
+    end
+    if bestDist <= INIT_ENGAGE_DIST or (now - init.holdStart) > INIT_HOLD_SECONDS then
+        init.released = true               -- committed or timed out
+    else
+        state.initiator = best
+    end
+end
+
+-- Runs once, after all 5 allies have spawned. A deathball lineup groups earlier
+-- and pushes harder; a scaling / split-push lineup groups later.
+local draftConfigured = false
+local function ConfigureFromDraft()
+    if draftConfigured then return end
+    local allies = GetUnitList(UNIT_LIST_ALLIED_HEROES)
+    if #allies < 5 then return end
+    draftConfigured = true
+
+    local pushers, splitters = 0, 0
+    for _, h in pairs(allies) do
+        local n = h:GetUnitName()
+        if PUSHER_HEROES[n] then pushers = pushers + 1 end
+        if SPLIT_HEROES[n]  then splitters = splitters + 1 end
+    end
+
+    if pushers >= 2 and pushers > splitters then
+        GATE_TIME       = 15 * 60
+        PUSH_BOOST_BASE = 0.90
+    elseif splitters >= 2 and splitters > pushers then
+        GATE_TIME       = 25 * 60
+        PUSH_BOOST_BASE = 0.82
+    end
+
+    if bDebugMode then
+        print('[TeamCoord] draft: pushers='..pushers..' splitters='..splitters
+            ..' -> gate='..GATE_TIME..' pushBase='..PUSH_BOOST_BASE)
+    end
+end
+
+-- Level-triggered on the current alive counts, so it is stable and needs no
+-- edge tracking:
+--   * thin & outnumbered -> REGROUP (pull home until the team recovers)
+--   * base emergency      -> DEFEND together on the threatened lane
+--   * all 5 enemies up    -> GANK the most important reachable enemy hero
+--   * a man-advantage     -> PUSH together (preferably mid) while it lasts
+--   * otherwise           -> IDLE (farm / rotate)
+-- Nothing engages before GATE_TIME.
+function X.GetPlan()
+    local now = DotaTime()
+    if now - lastPlanTime < PLAN_TTL then return state end
+    lastPlanTime = now
+
+    ConfigureFromDraft()
+
+    local gs = GlobalCache.getGlobalGameState()
+    local enemyAlive = gs.aliveEnemyCount
+    local allyAlive  = gs.aliveAllyCount
+    local prevPhase  = state.phase
+
+    local defLane, defDesire = J.GetMostDefendLaneDesire()
+    state.initiator = nil  -- only meaningful during GANK; UpdateInitiation may set it
+
+    if gs.currentTime < GATE_TIME then
+        state.phase, state.target, state.lane = 'IDLE', nil, nil
+    elseif allyAlive < MIN_PUSH_ALLIES and enemyAlive > allyAlive then
+        -- Down a fight and outnumbered: pull back rather than feed one at a time.
+        state.phase, state.target, state.lane = 'REGROUP', nil, nil
+    elseif defDesire >= DEFEND_THREAT then
+        -- A high-value building is under real threat: everyone collapses on it.
+        state.phase, state.target, state.lane = 'DEFEND', nil, defLane
+    elseif enemyAlive >= 5 then
+        -- No pickoff yet: only commit to a gank at full strength.
+        if allyAlive >= 5 then
+            state.phase, state.target, state.lane = 'GANK', PickFocusTarget(), nil
+            UpdateInitiation(state.target, now)
+        else
+            state.phase, state.target, state.lane = 'IDLE', nil, nil
+        end
+    elseif allyAlive >= MIN_PUSH_ALLIES then
+        -- Man-advantage in hand: press a lane together, sized to the lead.
+        state.phase, state.target = 'PUSH', nil
+        state.lane      = ChoosePushLane()
+        state.pushBoost = PushBoostFor(allyAlive, enemyAlive)
+    else
+        state.phase, state.target, state.lane = 'IDLE', nil, nil
+    end
+
+    if bDebugMode and state.phase ~= prevPhase then
+        print('[TeamCoord] '..prevPhase..' -> '..state.phase
+            ..' (allies '..allyAlive..' vs enemies '..enemyAlive..')')
+    end
+
+    return state
+end
+
+local FOCUS_SHARE_RANGE = 1600  -- a bot only defers to the shared target if it's this close
+
+-- Convenience accessors for the desire hooks.
+function X.GetGankTarget()
+    local plan = X.GetPlan()
+    if plan.phase == 'GANK' and J.IsValidHero(plan.target) and J.CanBeAttacked(plan.target) then
+        return plan.target
+    end
+    return nil
+end
+
+-- Authoritative focus-fire target for attack mode: while ganking, every bot in
+-- range of the shared target commits to it, so kills land faster. Bots out of
+-- range fall back to their own scoring (don't abandon a closer valid target).
+function X.GetFocusTarget(bot)
+    local plan = X.GetPlan()
+    if plan.phase ~= 'GANK' then return nil end
+    local t = plan.target
+    if J.IsValidHero(t) and J.CanBeAttacked(t)
+    and GetUnitToUnitDistance(bot, t) <= FOCUS_SHARE_RANGE then
+        return t
+    end
+    return nil
+end
+
+function X.GetPushLane()
+    local plan = X.GetPlan()
+    if plan.phase == 'PUSH' then return plan.lane end
+    return nil
+end
+
+function X.GetPushBoost()
+    return X.GetPlan().pushBoost
+end
+
+function X.GetDefendLane()
+    local plan = X.GetPlan()
+    if plan.phase == 'DEFEND' then return plan.lane end
+    return nil
+end
+
+-- Rally point while ganking with no reachable target: pull the pack to mid to
+-- apply pressure and hunt for a pick rather than split-farming.
+function X.GetGankRally()
+    local plan = X.GetPlan()
+    if plan.phase == 'GANK' and plan.target == nil then
+        return GetLaneFrontLocation(GetTeam(), LANE_MID, 0)
+    end
+    return nil
+end
+
+function X.ShouldRegroup()
+    return X.GetPlan().phase == 'REGROUP'
+end
+
+-- True for every ganker except the designated initiator, while the team waits
+-- for that initiator to commit. Fail-open: false whenever no initiator is primed.
+function X.ShouldHoldForInitiation(bot)
+    local plan = X.GetPlan()
+    if plan.phase ~= 'GANK' or plan.initiator == nil then return false end
+    return plan.initiator ~= bot
+end
+
+return X

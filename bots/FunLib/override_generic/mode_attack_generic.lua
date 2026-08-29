@@ -2,6 +2,7 @@
 -- mode_attack_generic.lua (override for weak/buggy heroes)
 --------------------------------------------------------------------
 local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
+local TeamCoord = require(GetScriptDirectory()..'/FunLib/aba_team_coordination')
 local X = {}
 
 local bot = GetBot()
@@ -298,7 +299,11 @@ function Generic.Think()
 	-- algorithm (J.ScoreEnemyTarget) and read ally attack targets via the Valve API,
 	-- so they converge on the same enemy without any shared Lua state.
 	local tAllyHeroes = bot:GetNearbyHeroes(1600, false, BOT_MODE_NONE)
-	local __target = J.GetBestTeamTarget(bot, nEnemyHeroes, tAllyHeroes)
+	-- Prefer the team's authoritative gank target so all 5 focus one hero.
+	local __target = TeamCoord.GetFocusTarget(bot)
+	if __target == nil then
+		__target = J.GetBestTeamTarget(bot, nEnemyHeroes, tAllyHeroes)
+	end
 
 	if __target == nil then
 		__target = J.GetAttackableWeakestUnit(bot, 1200, true, true)

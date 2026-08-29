@@ -2,6 +2,7 @@ local X = {}
 
 local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
 local Customize = require(GetScriptDirectory()..'/Customize/general')
+local TeamCoord = require(GetScriptDirectory()..'/FunLib/aba_team_coordination')
 
 local bot = GetBot()
 
@@ -123,6 +124,12 @@ function GetDesire()
     -- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
     local res = GetDesireHelper()
     -- J.Utils.SetCachedVars(cacheKey, res)
+    -- Team is down a fight and outnumbered: bias everyone home so we don't feed
+    -- one at a time. Moderate floor, so a hero fighting for its life can still
+    -- out-desire it through another mode.
+    if TeamCoord.ShouldRegroup() and bot:IsAlive() then
+        res = math.max(res, TeamCoord.REGROUP_DESIRE)
+    end
     return res
 end
 

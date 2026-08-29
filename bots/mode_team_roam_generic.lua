@@ -10,6 +10,7 @@ Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
 local Item = require(GetScriptDirectory()..'/FunLib/aba_item')
 local Roles = require(GetScriptDirectory()..'/FunLib/aba_role')
+local TeamCoord = require(GetScriptDirectory()..'/FunLib/aba_team_coordination')
 local AttackSpecialUnit = dofile(GetScriptDirectory()..'/FunLib/aba_special_units')
 
 local X = {}
@@ -148,6 +149,20 @@ function GetDesireHelper()
         return RemapValClamped(J.GetHP(bot), 0.3, 1, BOT_ACTION_DESIRE_VERYHIGH, BOT_ACTION_DESIRE_NONE)
     end
 
+    -- 5-man late-game gank: whole team commits to the shared focus target.
+    -- Strong bias, but low-HP bots ramp toward NONE so retreat still wins.
+    local gankTarget = TeamCoord.GetGankTarget()
+    if gankTarget ~= nil then
+        -- Hold just short of the target until our designated initiator commits.
+        if TeamCoord.ShouldHoldForInitiation(bot) then
+            targetUnit = nil
+            return RemapValClamped(J.GetHP(bot), 0.35, 0.7, BOT_MODE_DESIRE_NONE, 0.6)
+        end
+        SetStickyTarget(gankTarget)
+        targetUnit = gankTarget
+        return RemapValClamped(J.GetHP(bot), 0.25, 0.6, BOT_MODE_DESIRE_NONE, 0.9)
+    end
+
     if not J.IsFarming(bot) and not J.IsPushing(bot) and not J.IsDefending(bot)
     and not J.IsDoingRoshan(bot) and not J.IsDoingTormentor(bot)
     and bot:GetActiveMode() ~= BOT_MODE_RUNE
@@ -193,6 +208,12 @@ function GetDesireHelper()
                 return RemapValClamped(J.GetHP(bot), 0, 0.4, BOT_MODE_DESIRE_NONE, 0.9)
             end
         end
+    end
+
+    -- Nothing local to do: if the team is ganking with no reachable target,
+    -- group toward mid to apply pressure instead of split-farming.
+    if TeamCoord.GetGankRally() ~= nil then
+        return RemapValClamped(J.GetHP(bot), 0.35, 0.7, BOT_MODE_DESIRE_NONE, 0.5)
     end
 
     return 0.0
@@ -318,6 +339,16 @@ function Think()
         return
     end
 
+    -- Initiation hold: wait a step behind the target for our initiator to commit.
+    if TeamCoord.ShouldHoldForInitiation(bot) then
+        local hold = TeamCoord.GetGankTarget()
+        if hold ~= nil then
+            local standoff = Utils.GetOffsetLocationTowardsTargetLocation(hold:GetLocation(), J.GetTeamFountain(), 900)
+            bot:Action_MoveToLocation(standoff + RandomVector(150))
+            return
+        end
+    end
+
     if ShouldAttackSpecialUnit then
         AttackSpecialUnit.Think()
     end
@@ -338,6 +369,18 @@ function Think()
 
     if (IsHeroCore or IsSupport) and J.Utils.IsValidUnit(targetUnit) then
         bot:Action_AttackUnit(targetUnit, false)
+        return
+    end
+
+    -- Gank rally: no target in hand, move the pack toward mid to threaten.
+    -- Formation: cores hold a step behind while supports screen the front.
+    local rally = TeamCoord.GetGankRally()
+    if rally ~= nil and not J.Utils.IsValidUnit(targetUnit) then
+        local dest = rally
+        if IsHeroCore then
+            dest = Utils.GetOffsetLocationTowardsTargetLocation(rally, J.GetTeamFountain(), 700)
+        end
+        bot:Action_MoveToLocation(dest + RandomVector(300))
         return
     end
 end

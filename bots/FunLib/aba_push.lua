@@ -41,6 +41,7 @@ local RadiantFountainTpPoint = ____utils.RadiantFountainTpPoint
 local DireFountainTpPoint = ____utils.DireFountainTpPoint
 local ____global_cache = require(GetScriptDirectory().."/FunLib/global_cache")
 local getGlobalGameState = ____global_cache.getGlobalGameState
+local TeamCoord = require(GetScriptDirectory().."/FunLib/aba_team_coordination")
 local getGlobalLocationState = ____global_cache.getGlobalLocationState
 local getCachedAlliesNearLoc = ____global_cache.getCachedAlliesNearLoc
 local getCachedEnemiesNearLoc = ____global_cache.getCachedEnemiesNearLoc
@@ -654,6 +655,9 @@ function ____exports.GetPushDesire(bot, lane)
         return BotModeDesire.None
     end
     local res = ____exports.GetPushDesireHelper(bot, lane)
+    if TeamCoord.GetPushLane() == lane then
+        res = math.max(res, TeamCoord.GetPushBoost())
+    end
     bot.pushDesire = res
     return res
 end
