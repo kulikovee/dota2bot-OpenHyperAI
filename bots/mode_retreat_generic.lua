@@ -2,6 +2,7 @@ local X = {}
 
 local J = require(GetScriptDirectory()..'/FunLib/jmz_func')
 local Customize = require(GetScriptDirectory()..'/Customize/general')
+local TeamCoord = require(GetScriptDirectory()..'/FunLib/aba_team_coordination')
 
 local bot = GetBot()
 
@@ -123,6 +124,11 @@ function GetDesire()
     -- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
     local res = GetDesireHelper()
     -- J.Utils.SetCachedVars(cacheKey, res)
+    -- Coordinated disengage: the whole team is bloodied with no man-advantage, so
+    -- pull out together before the first death (which would end coordination).
+    if TeamCoord.ShouldDisengage() and bot:IsAlive() then
+        res = math.max(res, TeamCoord.DISENGAGE_DESIRE)
+    end
     return res
 end
 

@@ -4,6 +4,7 @@ if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() o
 
 local J = require( GetScriptDirectory()..'/FunLib/jmz_func')
 local Customize = require( GetScriptDirectory()..'/Customize/general' )
+local TeamCoord = require( GetScriptDirectory()..'/FunLib/aba_team_coordination')
 
 local Outposts = {}
 local DidWeGetOutpost = false
@@ -19,6 +20,10 @@ function GetDesire()
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
 	local res = GetDesireHelper()
 	-- J.Utils.SetCachedVars(cacheKey, res)
+	-- Coordinated grab: only amplify when this bot already found a takeable outpost.
+	if TeamCoord.ShouldTakeOutpost() and res > BOT_MODE_DESIRE_NONE then
+		res = math.max(res, TeamCoord.OUTPOST_BOOST)
+	end
 	return res
 end
 function GetDesireHelper()

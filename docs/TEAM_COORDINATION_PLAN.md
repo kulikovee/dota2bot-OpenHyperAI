@@ -32,8 +32,25 @@ IDLE ───────────────────────► GA
 
 **Hard precondition:** the coordinator engages *only* past 20:00 (turbo-adjusted)
 **and** with all 5 allies alive. If any ally is dead — or before 20:00 — it stays
-IDLE and bots use their own mode logic. One guard phase sits above the loop:
-**DEFEND** (a base emergency → collapse on the threatened lane) outranks GANK / PUSH.
+IDLE and bots use their own mode logic.
+
+**Full phase priority when engaged** (each maps to an engine mode via a desire hook):
+
+| Phase | Trigger | Drives |
+|-------|---------|--------|
+| **DISENGAGE** | bloodied (avg HP < 0.35) with no man-advantage | `mode_retreat` floor 0.8 |
+| **DEFEND** | native defend desire ≥ 0.8 (base emergency) | `aba_defend` boost 0.9 |
+| **SIEGE** | confirmed lead **and** a rax is exposed | `push_tower_*` boost 0.95 |
+| **PUSH** | sustained 2-man lead | `push_tower_*` boost 0.85–0.95 |
+| **ASSEMBLE** | an ally > 3500 from the group centroid | `team_roam` → move to centroid |
+| **OUTPOST** | grouped, no pickoff, an outpost is takeable | `mode_outpost` amplify (only when it already wants it) |
+| **GANK** | otherwise | `team_roam` shared target / rally |
+
+Notes: **ASSEMBLE drives `team_roam`, not `mode_assemble`** — the engine's assemble
+mode only responds to *human pings* (`GetHumanPing`), so it's useless for bot-only
+coordination. **OUTPOST only amplifies** `mode_outpost` when that mode already
+found a takeable outpost (`res > 0`), so it never forces bots to an outpost that
+isn't there. **SIEGE** reuses the PUSH hook (`GetPushLane`/`GetPushBoost`).
 
 **Files / hooks:**
 - `bots/FunLib/aba_team_coordination.lua` — the blackboard (`X.GetPlan`,

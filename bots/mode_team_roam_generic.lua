@@ -163,6 +163,12 @@ function GetDesireHelper()
         return RemapValClamped(J.GetHP(bot), 0.25, 0.6, BOT_MODE_DESIRE_NONE, 0.9)
     end
 
+    -- Too spread out to fight: regroup at the staging point before engaging.
+    if TeamCoord.GetAssemblePoint() ~= nil then
+        targetUnit = nil
+        return RemapValClamped(J.GetHP(bot), 0.35, 0.7, BOT_MODE_DESIRE_NONE, 0.6)
+    end
+
     if not J.IsFarming(bot) and not J.IsPushing(bot) and not J.IsDefending(bot)
     and not J.IsDoingRoshan(bot) and not J.IsDoingTormentor(bot)
     and bot:GetActiveMode() ~= BOT_MODE_RUNE
@@ -347,6 +353,13 @@ function Think()
             bot:Action_MoveToLocation(standoff + RandomVector(150))
             return
         end
+    end
+
+    -- Regroup: move to the team staging point to form up.
+    local assemble = TeamCoord.GetAssemblePoint()
+    if assemble ~= nil then
+        bot:Action_MoveToLocation(assemble + RandomVector(200))
+        return
     end
 
     if ShouldAttackSpecialUnit then

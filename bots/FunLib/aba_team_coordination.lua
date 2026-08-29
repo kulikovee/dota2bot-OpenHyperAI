@@ -60,12 +60,19 @@ local SPLIT_HEROES = {
 
 X.DEFEND_BOOST        = 0.9       -- defend-lane floor while collapsing as a team
 
+local DISENGAGE_HP    = 0.35      -- avg ally HP this low with no lead -> pull out together
+local ASSEMBLE_SPREAD = 3500      -- an ally this far from the group -> regroup before engaging
+local SIEGE_BOOST     = 0.95      -- max push commitment once a rax is exposed
+X.DISENGAGE_DESIRE    = 0.8       -- retreat floor while disengaging
+X.OUTPOST_BOOST       = 0.9       -- outpost desire floor while grabbing one as a team
+
 local state = {
-    phase     = 'IDLE',           -- 'IDLE' | 'GANK' | 'PUSH' | 'DEFEND'
+    phase     = 'IDLE',           -- IDLE|GANK|PUSH|SIEGE|DEFEND|ASSEMBLE|OUTPOST|DISENGAGE
     target    = nil,              -- enemy hero to focus during GANK
-    lane      = nil,              -- lane to push (PUSH) or defend (DEFEND)
+    lane      = nil,              -- lane to push (PUSH/SIEGE) or defend (DEFEND)
     pushBoost = PUSH_BOOST_BASE,  -- desire floor for the push lane
     initiator = nil,              -- ally designated to engage first during GANK
+    assemble  = nil,              -- staging point to regroup at during ASSEMBLE
 }
 local lastPlanTime = -1
 local advantageSince = nil  -- when the current 2-man advantage began (buyback confirm timer)
@@ -118,10 +125,70 @@ local function ChoosePushLane()
     return PREFERRED_LANE
 end
 
+local function AnyRaxExposed()
+    local e = GetOpposingTeam()
+    return J.IsT3TowerDown(e, LANE_TOP) or J.IsT3TowerDown(e, LANE_MID) or J.IsT3TowerDown(e, LANE_BOT)
+end
+
 local function PushBoostFor(allyAlive, enemyAlive)
     local advantage = allyAlive - enemyAlive
     local boost = PUSH_BOOST_BASE + math.max(advantage - 1, 0) * PUSH_BOOST_STEP
     return math.min(boost, PUSH_BOOST_MAX)
+end
+
+-- Average HP over alive allies (1 = all full). Cheap read of team fight-state.
+local function AvgAllyHP()
+    local sum, n = 0, 0
+    for i in pairs(GetTeamPlayers(GetTeam())) do
+        local m = GetTeamMember(i)
+        if J.IsValidHero(m) and m:IsAlive() and not J.IsSuspiciousIllusion(m) then
+            sum, n = sum + J.GetHP(m), n + 1
+        end
+    end
+    if n == 0 then return 1 end
+    return sum / n
+end
+
+-- Group centroid and the farthest ally's distance from it (a spread metric).
+local function TeamCentroidAndSpread()
+    local sx, sy, members = 0, 0, {}
+    for i in pairs(GetTeamPlayers(GetTeam())) do
+        local m = GetTeamMember(i)
+        if J.IsValidHero(m) and m:IsAlive() and not J.IsSuspiciousIllusion(m) then
+            local loc = m:GetLocation()
+            sx, sy = sx + loc.x, sy + loc.y
+            members[#members + 1] = m
+        end
+    end
+    if #members == 0 then return nil, 0 end
+    local c = Vector(sx / #members, sy / #members)
+    local spread = 0
+    for _, m in ipairs(members) do
+        local d = GetUnitToLocationDistance(m, c)
+        if d > spread then spread = d end
+    end
+    return c, spread
+end
+
+-- Is there an enemy/neutral outpost we can capture? (mode_outpost handles the
+-- suitability details; this only gates the coordinator phase.)
+local outpostUnits = nil
+local function OutpostAvailable()
+    if outpostUnits == nil then
+        outpostUnits = {}
+        for _, u in pairs(GetUnitList(UNIT_LIST_ALL)) do
+            local n = u:GetUnitName()
+            if n == '#DOTA_OutpostName_North' or n == '#DOTA_OutpostName_South' then
+                outpostUnits[#outpostUnits + 1] = u
+            end
+        end
+    end
+    for _, op in ipairs(outpostUnits) do
+        if not op:IsNull() and not op:IsInvulnerable() and op:GetTeam() ~= GetTeam() then
+            return true
+        end
+    end
+    return false
 end
 
 -- Designate a blink-ready ally nearest the target as the initiator. Sets
@@ -198,10 +265,13 @@ end
 
 -- Hard precondition: the coordinator engages ONLY past GATE_TIME (>= 20 min) with
 -- all 5 allies alive. The moment an ally dies it disengages (IDLE) and bots fall
--- back to their own mode logic. Once engaged:
---   * base emergency          -> DEFEND together on the threatened lane
---   * sustained 2-man+ lead    -> PUSH together (preferably mid), sized to the lead
---   * otherwise                -> GANK the most important reachable enemy hero
+-- back to their own mode logic. Once engaged, in priority order:
+--   * bloodied, no lead    -> DISENGAGE (pull out before we feed)
+--   * base emergency        -> DEFEND together on the threatened lane
+--   * sustained 2-man+ lead  -> SIEGE (if a rax is exposed) else PUSH, sized to the lead
+--   * team scattered         -> ASSEMBLE at the group centroid before engaging
+--   * grouped, no target     -> OUTPOST if one is available, else GANK-rally
+--   * otherwise              -> GANK the most important reachable enemy hero
 function X.GetPlan()
     local now = DotaTime()
     if now - lastPlanTime < PLAN_TTL then return state end
@@ -216,6 +286,7 @@ function X.GetPlan()
 
     local defLane, defDesire = J.GetMostDefendLaneDesire()
     state.initiator = nil  -- only meaningful during GANK; UpdateInitiation may set it
+    state.assemble  = nil  -- only meaningful during ASSEMBLE
 
     if gs.currentTime < GATE_TIME or allyAlive < 5 then
         -- Not past the gate, or a teammate is down: coordinator stays off.
@@ -228,18 +299,39 @@ function X.GetPlan()
         advantageSince = enoughDown and (advantageSince or now) or nil
         local pushConfirmed = enoughDown and (now - advantageSince) >= ADVANTAGE_CONFIRM_SEC
 
-        if defDesire >= DEFEND_THREAT then
+        if not pushConfirmed and AvgAllyHP() < DISENGAGE_HP then
+            -- Even/losing fight and the team is bloodied: pull out before we feed.
+            state.phase, state.target, state.lane = 'DISENGAGE', nil, nil
+        elseif defDesire >= DEFEND_THREAT then
             -- A high-value building is under real threat: everyone collapses on it.
             state.phase, state.target, state.lane = 'DEFEND', nil, defLane
         elseif pushConfirmed then
             -- Real, lasting man-advantage: push together, sized to the lead.
-            state.phase, state.target = 'PUSH', nil
-            state.lane      = ChoosePushLane()
-            state.pushBoost = PushBoostFor(allyAlive, enemyAlive)
+            -- Once a rax is exposed, escalate to a base siege.
+            state.target = nil
+            state.lane   = ChoosePushLane()
+            if AnyRaxExposed() then
+                state.phase, state.pushBoost = 'SIEGE', SIEGE_BOOST
+            else
+                state.phase, state.pushBoost = 'PUSH', PushBoostFor(allyAlive, enemyAlive)
+            end
         else
-            -- Full team up, no confirmed advantage: hunt for a (second) pickoff.
-            state.phase, state.target, state.lane = 'GANK', PickFocusTarget(), nil
-            UpdateInitiation(state.target, now)
+            local centroid, spread = TeamCentroidAndSpread()
+            if centroid ~= nil and spread > ASSEMBLE_SPREAD then
+                -- Too spread out to fight: regroup at the centroid first.
+                state.phase, state.target, state.lane = 'ASSEMBLE', nil, nil
+                state.assemble = centroid
+            else
+                local target = PickFocusTarget()
+                if target == nil and OutpostAvailable() then
+                    -- Grouped with no pickoff on offer: grab an outpost together.
+                    state.phase, state.target, state.lane = 'OUTPOST', nil, nil
+                else
+                    -- Hunt for a (second) pickoff; nil target -> GANK-rally to mid.
+                    state.phase, state.target, state.lane = 'GANK', target, nil
+                    UpdateInitiation(state.target, now)
+                end
+            end
         end
     end
 
@@ -278,7 +370,7 @@ end
 
 function X.GetPushLane()
     local plan = X.GetPlan()
-    if plan.phase == 'PUSH' then return plan.lane end
+    if plan.phase == 'PUSH' or plan.phase == 'SIEGE' then return plan.lane end
     return nil
 end
 
@@ -289,6 +381,21 @@ end
 function X.GetDefendLane()
     local plan = X.GetPlan()
     if plan.phase == 'DEFEND' then return plan.lane end
+    return nil
+end
+
+function X.ShouldDisengage()
+    return X.GetPlan().phase == 'DISENGAGE'
+end
+
+function X.ShouldTakeOutpost()
+    return X.GetPlan().phase == 'OUTPOST'
+end
+
+-- Staging point to regroup at while the team is too spread out to fight.
+function X.GetAssemblePoint()
+    local plan = X.GetPlan()
+    if plan.phase == 'ASSEMBLE' then return plan.assemble end
     return nil
 end
 
