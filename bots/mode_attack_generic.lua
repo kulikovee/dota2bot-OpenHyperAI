@@ -9,7 +9,9 @@ if bot:IsInvulnerable() or not bot:IsHero() or not string.find(botName, "hero") 
 	return
 end
 
-if Utils.BuggyHeroesDueToValveTooLazy[botName] then
+-- Focus-fire attack logic (J.GetBestTeamTarget) for ALL heroes; set false for Valve default.
+local USE_FOCUS_FIRE_ATTACK = true
+if USE_FOCUS_FIRE_ATTACK or Utils.BuggyHeroesDueToValveTooLazy[botName] then
 	local_mode_attack_generic = dofile( GetScriptDirectory().."/FunLib/override_generic/mode_attack_generic" )
 end
 

@@ -20,6 +20,14 @@ local WARD_POSITION = {
     [4] = { location = Vector(4635, 780), plant_time_obs = 0, plant_time_sentry = 0, }, -- DIRE_CLIFF_RIGHT
     [5] = { location = Vector(-4550, 4867), plant_time_obs = 0, plant_time_sentry = 0, }, -- DIRE_EASY_LINE
     [6] = { location = Vector(4558, -4900), plant_time_obs = 0, plant_time_sentry = 0, }, -- RADIANT_EASY_LINE
+    -- New
+    [7] = { location = Vector(5322, -2811), plant_time_obs = 0, plant_time_sentry = 0, }, -- RADIANT_EASY_LINE_STEPS
+    [8] = { location = Vector(-5515, 2876), plant_time_obs = 0, plant_time_sentry = 0, }, -- DIRE_EASY_LINE_STEPS
+    [9] = { location = Vector(-2430, 1748), plant_time_obs = 0, plant_time_sentry = 0, }, -- RADIANT_OUTPOST_ROSHAN
+    [10] = { location = Vector(2126, -2155), plant_time_obs = 0, plant_time_sentry = 0, }, -- DIRE_OUTPOST_ROSHAN
+
+    -- [11] = { location = Vector(-3300, 900), plant_time_obs = 0, plant_time_sentry = 0, }, -- RADIANT_OUTPOST_STEPS
+    -- [12] = { location = Vector(2866, -1000), plant_time_obs = 0, plant_time_sentry = 0, }, -- DIRE_OUTPOST_STEPS
 }
 
 function X.GetAvailabeObserverWardSpots(bot)

@@ -28,7 +28,7 @@ function X.GetDesire()
 	local currentTime = DotaTime()
 	local botLV = bot:GetLevel()
 
-	if GetGameMode() == 23 then currentTime = currentTime * 1.65 end
+	currentTime = J.GetTurboAdjustedTime(currentTime)
 	if currentTime <= 10 then return 0.268 end
 	if currentTime <= 9 * 60 and botLV <= 7 then return 0.446 end
 	if currentTime <= 12 * 60 and botLV <= 11 then return 0.369 end

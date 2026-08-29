@@ -236,7 +236,7 @@ function updateDefendGameStateCache()
     local enemyTeam = GetOpposingTeam()
     local currentTime = DotaTime()
     local gameMode = GetGameMode()
-    local adjustedTime = gameMode == 23 and currentTime * 1.65 or currentTime
+    local adjustedTime = jmz.GetTurboAdjustedTime(currentTime)
     defendGameStateCache = {
         lastUpdate = now,
         currentTime = adjustedTime,

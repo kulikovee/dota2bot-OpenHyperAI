@@ -61,7 +61,7 @@ function GetDesire()
 		end
 	end
 
-	if GetGameMode() == 23 then currentTime = currentTime * 1.65 end
+	currentTime = J.GetTurboAdjustedTime(currentTime)
 	if currentTime < 0 then return BOT_ACTION_DESIRE_NONE end
 
 	-- if DotaTime() > 20 and DotaTime() - skipLaningState.lastCheckTime < skipLaningState.checkGap then

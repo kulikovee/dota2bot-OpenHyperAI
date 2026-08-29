@@ -172,6 +172,10 @@ local WeakHeroes = {
     'npc_dota_hero_bounty_hunter',
     'npc_dota_hero_chen',
     'npc_dota_hero_ringmaster',
+    -- New
+    'npc_dota_hero_mirana',
+    'npc_dota_hero_lion',
+    'npc_dota_hero_obsidian_destroyer',
 }
 
 --==============================================================================

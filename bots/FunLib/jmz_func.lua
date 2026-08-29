@@ -1,5 +1,11 @@
 local J = {}
 
+-- Turbo (GameMode 23) runs at ~2x game pace; scale elapsed time so time-based gates agree.
+function J.GetTurboAdjustedTime(baseTime)
+	if GetGameMode() == 23 then return baseTime * 2 end
+	return baseTime
+end
+
 -- Incumbency bonus for the active mode; damps 1-frame mode flip-flopping. Not on retreat.
 J.MODE_HYSTERESIS = 0.06
 function J.ApplyModeHysteresis(bot, thisMode, desire)
