@@ -3,42 +3,39 @@ local Utils = require( GetScriptDirectory()..'/FunLib/utils' )
 
 local Dota2Teams = { }
 
-Dota2Teams.defaultPostfix = 'EHA' -- Open Hyper AI.
+Dota2Teams.defaultPostfix = 'OHA.E' -- Open Hyper AI + E
 Dota2Teams.maxTeamSize = 12 -- e.g. for 12 v 12
 
 -- List should have a least 4 teams for better performance.
 local defaultTeams = {
-    {name = "XG", players = {"Ame", "Xm", "Xxs", "XinQ", "xNova"}},                  -- Xtreme Gaming
-    {name = "PARI", players = {"Satanic", "No[o]ne-", "DM", "9Class", "Dukalis"}},   -- PARIVISION
-    {name = "FLCN", players = {"ATF", "Malr1ne", "skiter", "Sneyking", "Cr1t-"}},    -- Team Falcons
-    {name = "LQD", players = {"miCKe", "Nisha", "zai", "Boxi", "Insania"}},          -- Liquid
-    {name = "GG", players = {"dyrachyo", "Quinn", "Ace", "tOfu", "Seleri"}},         -- Gaimin Gladiators
-    {name = "TUND", players = {"Skiter", "Nine", "33", "Sneyking", "Aui_2000"}},     -- Tundra Esports
-    {name = "EG", players = {"Pakazs", "Chris Luck", "Wisper", "Matthew", "Panda"}}, -- Evil Geniuses
-    {name = "LGD", players = {"shiro", "NTS", "niu", "planet", "y`"}},               -- PSG.LGD
-    {name = "SR", players = {"Arteezy", "Abed", "SaberL", "Cr1t-", "Fly"}},          -- Shopify Rebellion
-    {name = "TLN", players = {"23savage", "Mikoto", "Jabz", "Q", "Oli"}},            -- Talon Esports
-    {name = "BC", players = {"K1", "C.Luck", "Wisper", "Stinger", "Scofield"}},      -- beastcoast
-    {name = "TS", players = {"Yatoro", "Larl", "Collapse", "Mira", "Miposhka"}},     -- Team Spirit
-    {name = "TSM", players = {"Timado", "Bryle", "Kasane", "Ari", "Whitemon"}},      -- TSM
-    {name = "BB", players = {"Nightfall", "gpk", "Pure", "Save-", "TTT"}},           -- BetBoom
-    {name = "EXE", players = {"Palos", "Bob", "Tino", "Shanks", "Carlo"}},           -- Execration
-    {name = "QUEST", players = {"TA2000", "No!ob", "Tobi", "OmaR", "kaori"}},        -- Quest Esports
-    {name = "NOUNS", players = {"Gunnar", "Costabile", "Moo", "ZFreek", "Husky"}},   -- nouns
-    {name = "BLEED", players = {"JaCkky", "Kordan", "ice3", "DJ", "DuBu"}},          -- Bleed Esports
-    {name = "AST", players = {"Monet", "Xxs", "Ori", "BoBoKa", "LaNm"}},             -- Aster
-    {name = "IG", players = {"flyfly", "Emo", "JT-", "Kaka", "Oli"}},                -- Invictus Gaming
-    {name = "AR", players = {"Eurus", "Somnus", "Yang", "Fy", "xNova"}},             -- Azure Ray
-    {name = "BLK", players = {"Raven", "Karl", "Kuku", "TIMS", "Eyyou"}},            -- Blacklist
-    {name = "9P", players = {"RAMZES", "kiyotaka", "MieRo", "Antares", "Solo"}},     -- 9Pandas
-    {name = "SMG", players = {"MidOne", "Moon", "Masaros", "Ahfu", "RPotato"}},      -- Team SMG
-    {name = "KEYD", players = {"4dr", "Tavo", "hFn", "KJ", "mini"}},                 -- Keyd Stars
-    {name = "TG", players = {"watson", "Quinn", "Ace", "tOfu", "Malady"}},           -- Gaimin Gladiators
-    {name = "TA", players = {"shiro", "NothingToSay", "Bach", "planet", "y`"}},      -- Team Tidebound
-    {name = "ADD", players = {
-        "Azazel", "Lucifer", "Belial", "Lilith", "Diablo", "Mephisto", "Samael", "Abaddon", "Mammon", "Astaroth", "Moloch", "Apollyon", "Zagan", "Nyx", "Malphas",
-        "Inferno", "Darkfire", "Shadow", "Nightmare", "Doom", "Soul", "Death", "Light", "Seraph", "Radiant", "Divine", "Angel"
-    }}
+    {players = {"James", "Elena", "Marco", "Sofi", "Liam"}},
+    {players = {"Oliver", "Anna", "Lucas", "Zoe", "Mateo"}},
+    {players = {"Emma", "Ben", "Chloe", "Love", "Maya"}},
+    {players = {"Alex", "Nora", "Dan", "Freya", "Jules"}},
+    {players = {"Chris", "Seth", "Bella", "Gabe", "Hope"}},
+    {players = {"Leo", "Mia", "Henry", "Aria", "Owen"}},
+    {players = {"Lottie", "Caleb", "Lily", "Joel", "Penny"}},
+    {players = {"Jack", "Nova", "Luke", "Hannah", "Ryan"}},
+    {players = {"Ella", "Nate", "Lolly", "Isaac", "Grace"}},
+    {players = {"Levi", "Bill", "Sam", "Tori", "Glen"}},
+    {players = {"Zoe", "Elly", "Stella", "Aaron", "Hazel"}},
+    {players = {"David", "Aurora", "Adam", "Ivy", "Thomas"}},
+    {players = {"Felix", "Clara", "Xavier", "Sienna", "Gavin"}},
+    {players = {"Naomi", "Kim", "Violet", "Miles", "Alice"}},
+    {players = {"Robert", "Melody", "Tris", "Rita", "Bob"}},
+    {players = {"Ruby", "Jasper", "Iris", "Mickael", "Maddy"}},
+    {players = {"Simon", "Eva", "Elias", "Lydia", "Declan"}},
+    {players = {"Autumn", "Judy", "Vivian", "Damian", "Cora"}},
+    {players = {"Catherine", "Jade", "Elliot", "Gwen", "Emmett"}},
+    {players = {"June", "Arthur", "Margot", "Oscar", "Delia"}},
+    {players = {"Tobias", "Dean", "Graham", "Fiona", "Jude"}},
+}
+
+local addTeamMembers = {
+   "Rick", "Leon", "Maeve", "Victor", "Addy",
+   "Gideon", "Camila", "Dante", "Gemma", "Kian",
+   "Rosie", "Calvin", "Eliza", "Brody", "Tessa",
+   "Tobias", "Dean", "Graham", "Fiona", "Jude"
 }
 
 local function generateTeam(overrides)
@@ -47,10 +44,8 @@ local function generateTeam(overrides)
     local randomNum = 0
     repeat
         randomNum = RandomInt(1, #defaultTeams)
-    -- ensure a team can only pick from certain team names.
-    until randomNum % 2 == GetTeam() - 2 and (defaultTeams[randomNum].name ~= 'ADD' or defaultTeams[randomNum].name ~= '上古')
-    -- print('randomNum='..tostring(randomNum)..', team name='..tostring(defaultTeams[randomNum].name)..', for team='..tostring(GetTeam()))
-    playerList = Utils.MergeLists(defaultTeams[randomNum].players, defaultTeams[#defaultTeams].players)
+    until randomNum % 2 == GetTeam() - 2
+    playerList = Utils.MergeLists(defaultTeams[randomNum].players, addTeamMembers)
     if overrides and #overrides > 0 then
         for i = 1, #overrides do
             if overrides[i] and overrides[i] ~= 'Random' then
@@ -66,7 +61,7 @@ local function generateTeam(overrides)
         if Utils.HasValue(overriddenNames, pName) then
             table.insert(team, pName)
         else
-            table.insert(team, defaultTeams[randomNum].name .. "." .. pName ..'.'..Dota2Teams.defaultPostfix)
+            table.insert(team, pName ..' '.. Dota2Teams.defaultPostfix ..' ('.. i ..')')
         end
     end
     return team

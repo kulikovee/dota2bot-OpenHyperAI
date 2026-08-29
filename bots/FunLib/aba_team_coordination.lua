@@ -22,6 +22,7 @@ local DEFEND_THREAT   = 0.8       -- native defend-lane desire that counts as a 
 local ADVANTAGE_MIN_DOWN    = 2   -- enemies that must be dead before we commit to a push
 local ADVANTAGE_CONFIRM_SEC = 2.0 -- ...and stay dead this long, so a buyback / instant respawn
                                   --    (both hidden from the bot API) pops the count back up first
+local ENGAGE_RADIUS         = 1600 -- while pushing, enemies this close stop the push (gank/fight)
 
 -- Initiation ownership (conservative, fail-open, single toggle).
 local ENABLE_INITIATION_HOLD = true
@@ -67,7 +68,8 @@ X.DISENGAGE_DESIRE    = 0.8       -- retreat floor while disengaging
 X.OUTPOST_BOOST       = 0.9       -- outpost desire floor while grabbing one as a team
 
 local state = {
-    phase     = 'IDLE',           -- IDLE|GANK|PUSH|SIEGE|DEFEND|ASSEMBLE|OUTPOST|DISENGAGE
+    phase     = 'IDLE',           -- IDLE|GANK|PUSH|SIEGE|DEFEND|ASSEMBLE|OUTPOST|DISENGAGE|FIGHT
+                                  -- (FIGHT drives no hooks: coordinator stands down for a teamfight)
     target    = nil,              -- enemy hero to focus during GANK
     lane      = nil,              -- lane to push (PUSH/SIEGE) or defend (DEFEND)
     pushBoost = PUSH_BOOST_BASE,  -- desire floor for the push lane
@@ -170,6 +172,20 @@ local function TeamCentroidAndSpread()
     return c, spread
 end
 
+-- Catchable enemy heroes within ENGAGE_RADIUS of the group centroid.
+local function EnemiesNearTeam()
+    local centroid = TeamCentroidAndSpread()
+    local near = {}
+    if centroid == nil then return near end
+    for _, e in pairs(GetUnitList(UNIT_LIST_ENEMY_HEROES)) do
+        if J.IsValidHero(e) and J.CanBeAttacked(e)
+        and GetUnitToLocationDistance(e, centroid) <= ENGAGE_RADIUS then
+            near[#near + 1] = e
+        end
+    end
+    return near
+end
+
 -- Is there an enemy/neutral outpost we can capture? (mode_outpost handles the
 -- suitability details; this only gates the coordinator phase.)
 local outpostUnits = nil
@@ -268,6 +284,7 @@ end
 -- back to their own mode logic. Once engaged, in priority order:
 --   * bloodied, no lead    -> DISENGAGE (pull out before we feed)
 --   * base emergency        -> DEFEND together on the threatened lane
+--   * pushing + 1 enemy near  -> GANK him; 2+ near -> FIGHT (stand down, default AI)
 --   * sustained 2-man+ lead  -> SIEGE (if a rax is exposed) else PUSH, sized to the lead
 --   * team scattered         -> ASSEMBLE at the group centroid before engaging
 --   * grouped, no target     -> OUTPOST if one is available, else GANK-rally
@@ -306,14 +323,25 @@ function X.GetPlan()
             -- A high-value building is under real threat: everyone collapses on it.
             state.phase, state.target, state.lane = 'DEFEND', nil, defLane
         elseif pushConfirmed then
-            -- Real, lasting man-advantage: push together, sized to the lead.
-            -- Once a rax is exposed, escalate to a base siege.
-            state.target = nil
-            state.lane   = ChoosePushLane()
-            if AnyRaxExposed() then
-                state.phase, state.pushBoost = 'SIEGE', SIEGE_BOOST
+            local near = EnemiesNearTeam()
+            if #near == 1 then
+                -- A lone enemy wandered into our push: collapse and kill him together.
+                state.phase, state.target, state.lane = 'GANK', near[1], nil
+                UpdateInitiation(state.target, now)
+            elseif #near >= 2 then
+                -- A real fight is on our doorstep: stop pushing and let each bot's
+                -- own combat AI handle it (the attack override already focus-fires).
+                state.phase, state.target, state.lane = 'FIGHT', nil, nil
             else
-                state.phase, state.pushBoost = 'PUSH', PushBoostFor(allyAlive, enemyAlive)
+                -- No enemies near: push together, sized to the lead.
+                -- Once a rax is exposed, escalate to a base siege.
+                state.target = nil
+                state.lane   = ChoosePushLane()
+                if AnyRaxExposed() then
+                    state.phase, state.pushBoost = 'SIEGE', SIEGE_BOOST
+                else
+                    state.phase, state.pushBoost = 'PUSH', PushBoostFor(allyAlive, enemyAlive)
+                end
             end
         else
             local centroid, spread = TeamCentroidAndSpread()
