@@ -118,18 +118,42 @@ local function PickFocusTarget()
     return best
 end
 
--- Prefer mid, but divert to a lane whose tier-3 is already down (rax exposed).
+-- Regular push: advance a lane that still has towers to take (progress), mid
+-- first. Don't waste a push on an already-done lane -- that's SIEGE territory.
 local function ChoosePushLane()
-    local enemyTeam = GetOpposingTeam()
-    if J.IsT3TowerDown(enemyTeam, LANE_MID) then return LANE_MID end
-    if J.IsT3TowerDown(enemyTeam, LANE_TOP) then return LANE_TOP end
-    if J.IsT3TowerDown(enemyTeam, LANE_BOT) then return LANE_BOT end
+    local e = GetOpposingTeam()
+    if not J.IsT3TowerDown(e, LANE_MID) then return LANE_MID end
+    if not J.IsT3TowerDown(e, LANE_TOP) then return LANE_TOP end
+    if not J.IsT3TowerDown(e, LANE_BOT) then return LANE_BOT end
+    return PREFERRED_LANE  -- all tier-3 down: nothing left to advance, go mid
+end
+
+-- Siege: commit where a rax is already exposed; mega (all rax down) -> mid.
+local function ChooseSiegeLane()
+    local e = GetOpposingTeam()
+    if J.IsT3TowerDown(e, LANE_MID) then return LANE_MID end
+    if J.IsT3TowerDown(e, LANE_TOP) then return LANE_TOP end
+    if J.IsT3TowerDown(e, LANE_BOT) then return LANE_BOT end
     return PREFERRED_LANE
 end
 
 local function AnyRaxExposed()
     local e = GetOpposingTeam()
     return J.IsT3TowerDown(e, LANE_TOP) or J.IsT3TowerDown(e, LANE_MID) or J.IsT3TowerDown(e, LANE_BOT)
+end
+
+-- All enemy barracks dead -> we have mega-creeps, end it (mid).
+local function AllEnemyRaxDown()
+    return not J.Utils.IsAnyBarracksOnLaneAlive(true, LANE_TOP)
+       and not J.Utils.IsAnyBarracksOnLaneAlive(true, LANE_MID)
+       and not J.Utils.IsAnyBarracksOnLaneAlive(true, LANE_BOT)
+end
+
+-- Any of OUR barracks down -> enemy is mega-pushing us; treat as an emergency.
+local function OurRaxDown()
+    return not J.Utils.IsAnyBarracksOnLaneAlive(false, LANE_TOP)
+        or not J.Utils.IsAnyBarracksOnLaneAlive(false, LANE_MID)
+        or not J.Utils.IsAnyBarracksOnLaneAlive(false, LANE_BOT)
 end
 
 local function PushBoostFor(allyAlive, enemyAlive)
@@ -319,8 +343,9 @@ function X.GetPlan()
         if not pushConfirmed and AvgAllyHP() < DISENGAGE_HP then
             -- Even/losing fight and the team is bloodied: pull out before we feed.
             state.phase, state.target, state.lane = 'DISENGAGE', nil, nil
-        elseif defDesire >= DEFEND_THREAT then
-            -- A high-value building is under real threat: everyone collapses on it.
+        elseif defDesire >= DEFEND_THREAT or (OurRaxDown() and defDesire >= 0.5) then
+            -- A high-value building is under threat -- or the enemy is mega-pushing
+            -- us -- so everyone collapses to clear the lane and counter.
             state.phase, state.target, state.lane = 'DEFEND', nil, defLane
         elseif pushConfirmed then
             local near = EnemiesNearTeam()
@@ -333,14 +358,16 @@ function X.GetPlan()
                 -- own combat AI handle it (the attack override already focus-fires).
                 state.phase, state.target, state.lane = 'FIGHT', nil, nil
             else
-                -- No enemies near: push together, sized to the lead.
-                -- Once a rax is exposed, escalate to a base siege.
+                -- No enemies near. Only commit to a done lane when finishing:
+                --   mega (all rax down) -> end mid; a rax exposed -> siege it;
+                -- otherwise advance a lane that still has towers to take.
                 state.target = nil
-                state.lane   = ChoosePushLane()
-                if AnyRaxExposed() then
-                    state.phase, state.pushBoost = 'SIEGE', SIEGE_BOOST
+                if AllEnemyRaxDown() then
+                    state.phase, state.lane, state.pushBoost = 'SIEGE', PREFERRED_LANE, SIEGE_BOOST
+                elseif AnyRaxExposed() then
+                    state.phase, state.lane, state.pushBoost = 'SIEGE', ChooseSiegeLane(), SIEGE_BOOST
                 else
-                    state.phase, state.pushBoost = 'PUSH', PushBoostFor(allyAlive, enemyAlive)
+                    state.phase, state.lane, state.pushBoost = 'PUSH', ChoosePushLane(), PushBoostFor(allyAlive, enemyAlive)
                 end
             end
         else

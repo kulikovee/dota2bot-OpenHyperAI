@@ -8348,8 +8348,11 @@ local function UseGlyph()
 	for _, t in pairs( T1 )
 	do
 		local tower = GetTower( team, t )
+		-- Glyph tier-3 towers early (at 80%); lower tiers only when nearly dead.
+		local isT3 = ( t == TOWER_TOP_3 or t == TOWER_MID_3 or t == TOWER_BOT_3 )
+		local nGlyphHP = isT3 and 0.80 or 0.36
 		if tower ~= nil and tower:GetHealth() > 0
-			and tower:GetHealth() / tower:GetMaxHealth() < 0.36
+			and tower:GetHealth() / tower:GetMaxHealth() < nGlyphHP
 			and tower:CanBeSeen()
 			and X.IsTargetedByEnemy(tower)
 		then

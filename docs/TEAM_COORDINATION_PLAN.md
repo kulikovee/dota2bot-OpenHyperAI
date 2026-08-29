@@ -40,11 +40,18 @@ IDLE and bots use their own mode logic.
 |-------|---------|--------|
 | **DISENGAGE** | bloodied (avg HP < 0.35) with no man-advantage | `mode_retreat` floor 0.8 |
 | **DEFEND** | native defend desire ≥ 0.8 (base emergency) | `aba_defend` boost 0.9 |
-| **SIEGE** | confirmed lead **and** a rax is exposed | `push_tower_*` boost 0.95 |
-| **PUSH** | sustained 2-man lead | `push_tower_*` boost 0.85–0.95 |
+| **SIEGE** | confirmed lead **and** finishing — a rax exposed (→ that lane) or mega/all-rax-down (→ mid) | `push_tower_*` boost 0.95 |
+| **PUSH** | sustained 2-man lead, no done-lane to finish | `push_tower_*` boost 0.85–0.95, advances a lane with **towers still up** (mid-first) |
+| **DEFEND (mega)** | our barracks down (enemy mega) + defend desire ≥ 0.5 | `aba_defend` boost — collapse to clear/counter |
 | **ASSEMBLE** | an ally > 3500 from the group centroid | `team_roam` → move to centroid |
 | **OUTPOST** | grouped, no pickoff, an outpost is takeable | `mode_outpost` amplify (only when it already wants it) |
 | **GANK** | otherwise | `team_roam` shared target / rally |
+
+**Interrupting a push:** while PUSH/SIEGE, enemies within `ENGAGE_RADIUS` (1600) of
+the group stop the push — **1 enemy → GANK** him together; **2+ → FIGHT**, where the
+coordinator *stands down* (no hooks) and each bot's own combat AI runs the teamfight
+(the attack override already convergently focus-fires). Self-correcting: clear the
+enemies and it resumes PUSH/SIEGE.
 
 Notes: **ASSEMBLE drives `team_roam`, not `mode_assemble`** — the engine's assemble
 mode only responds to *human pings* (`GetHumanPing`), so it's useless for bot-only

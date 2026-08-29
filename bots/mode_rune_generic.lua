@@ -355,7 +355,9 @@ function Think()
 				end
 			end
 
-			if rune.distance > 50 then
+			-- Within pickup range, let Action_PickUpRune close the last gap and grab
+			-- it; a 50u gate left bots hovering next to the rune without picking up.
+			if rune.distance > 200 then
 				for _, enemyHero in pairs(nInRangeEnemy) do
 					if J.IsValidHero(enemyHero)
 					and (1.5 * bot:GetEstimatedDamageToTarget(false, bot, 5.0, DAMAGE_TYPE_ALL) > enemyHero:GetEstimatedDamageToTarget(true, bot, 5.0, DAMAGE_TYPE_ALL))

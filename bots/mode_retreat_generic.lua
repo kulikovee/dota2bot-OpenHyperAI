@@ -168,6 +168,20 @@ function GetDesireHelper()
     nAllyHeroes  = C.allyHeroes
     nEnemyHeroes = C.enemyHeroes
 
+    -- Item 6: below 25% HP everyone retreats, no exceptions. (Immortal/"don't
+    -- retreat" windows already returned NONE in the guard above.)
+    if botHP < 0.25 then
+        return 0.95
+    end
+
+    -- Item 5: once we've started retreating below 75%, stay committed to healing up
+    -- (in every phase, not just laning). Floor applied at the end of this function.
+    if botActiveMode == BOT_MODE_RETREAT and botHP < 0.75 then
+        bot.retreatUntilHealed = true
+    elseif botHP >= 0.75 then
+        bot.retreatUntilHealed = false
+    end
+
     local nAllyTowers      = C.allyTowers1200
     local nEnemyTowers     = C.enemyTowers1200
     local nEnemyLaneCreeps = C.enemyLaneCreeps1200
@@ -453,6 +467,11 @@ function GetDesireHelper()
 
     -- nDesire = nDesire + X.GetUnitDesire(1200) -- (left commented as original)
     nDesire = nDesire + X.RetreatWhenTowerTargetedDesire()
+
+    -- Item 5: keep retreating until healed to 75% so we don't turn back half-dead.
+    if bot.retreatUntilHealed then
+        nDesire = math.max(nDesire, 0.8)
+    end
 
     return Min(nDesire, 1.0)
 end
