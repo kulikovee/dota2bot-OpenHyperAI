@@ -265,7 +265,7 @@ local function GeneralPurchase()
 		end
 
 
-		if DotaTime() >= 54 * 60 then t3AlreadyDamaged = true end
+		if J.GetTurboAdjustedTime(DotaTime()) >= 54 * 60 then t3AlreadyDamaged = true end
 
 		t3Check = DotaTime()
 

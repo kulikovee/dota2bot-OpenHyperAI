@@ -518,7 +518,7 @@ function X.GetUnitDesire(nRadius)
 end
 
 function X.RetreatWhenTowerTargetedDesire()
-    if DotaTime() > 10 * 60 or J.IsInTeamFight(bot, 1600) then
+    if J.GetTurboAdjustedTime(DotaTime()) > 10 * 60 or J.IsInTeamFight(bot, 1600) then
         return 0
     end
 

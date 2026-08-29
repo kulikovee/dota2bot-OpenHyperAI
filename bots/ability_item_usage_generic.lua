@@ -2251,7 +2251,7 @@ X.ConsiderItemDesire["item_faerie_fire"] = function( hItem )
 	end
 
 	--[Translated from Chinese] use on self
-	if DotaTime() > 10 * 60
+	if J.GetTurboAdjustedTime(DotaTime()) > 10 * 60
 		and hItem:GetName() == "item_faerie_fire"
 		and bot:GetItemInSlot( 6 ) ~= nil
 		and bot:GetMaxHealth() - bot:OriginalGetHealth() > 200
@@ -2336,7 +2336,7 @@ local function ConsiderHealingLotus(hItem, sLabel, nSelfHPRatio, nSelfMPRatio, n
 	local botMP = bot:GetMaxMana() > 0 and (bot:GetMana() / bot:GetMaxMana()) or 1
 
 	-- Cores drop normal/great lotus after 30min (not worth the slot late game)
-	if bCoresDrop and DotaTime() > 30 * 60 and J.IsCore(bot) then
+	if bCoresDrop and J.GetTurboAdjustedTime(DotaTime()) > 30 * 60 and J.IsCore(bot) then
 		return BOT_ACTION_DESIRE_NONE
 	end
 

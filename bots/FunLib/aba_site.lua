@@ -109,6 +109,13 @@ local GetLocationToLocationDistance = ____utils.GetLocationToLocationDistance
 local GetOffsetLocationTowardsTargetLocation = ____utils.GetOffsetLocationTowardsTargetLocation
 local IsModeTurbo = ____utils.IsModeTurbo
 local IsValidCreep = ____utils.IsValidCreep
+
+-- Turbo runs ~2x pace; scale elapsed time so game-stage gates fire at the
+-- equivalent point of development. (aba_site is required by jmz, so it can't call
+-- J.GetTurboAdjustedTime without a cycle.)
+local function TurboTime()
+    return IsModeTurbo() and DotaTime() * 2 or DotaTime()
+end
 local visionRad = 2000
 local trueSightRad = 1000
 local RADIANT_RUNE_WARD = Vector(2606, -1547, 0)
@@ -248,10 +255,10 @@ end
 ____exports.GetMandatorySpot = function()
     local MandatorySpotRadiant = {RADIANT_MANDATE1, RADIANT_MANDATE2}
     local MandatorySpotDire = {DIRE_MANDATE1, DIRE_MANDATE2}
-    if DotaTime() < 2 * 60 then
+    if TurboTime() < 2 * 60 then
         return GetTeam() == Team.Radiant and ({RADIANT_MANDATE1}) or ({DIRE_MANDATE2})
     end
-    if DotaTime() > 12 * 60 then
+    if TurboTime() > 12 * 60 then
         return GetTeam() == Team.Radiant and ({
             RADIANT_MANDATE1,
             RADIANT_MANDATE2,
@@ -305,7 +312,7 @@ ____exports.GetItemWard = function(bot)
 end
 ____exports.GetAvailableSpot = function(bot)
     local temp = {}
-    if DotaTime() < 38 * 60 then
+    if TurboTime() < 38 * 60 then
         __TS__ArrayForEach(
             ____exports.GetMandatorySpot(),
             function(____, s)
@@ -323,7 +330,7 @@ ____exports.GetAvailableSpot = function(bot)
             end
         end
     )
-    if DotaTime() > 10 * 60 then
+    if TurboTime() > 10 * 60 then
         __TS__ArrayForEach(
             ____exports.GetAggressiveSpot(),
             function(____, s)
@@ -592,7 +599,7 @@ ____exports.IsModeSuitableToFarm = function(bot)
     return false
 end
 ____exports.IsTimeToFarm = function(bot)
-    if DotaTime() < 5 * 60 or DotaTime() > 90 * 60 then
+    if TurboTime() < 5 * 60 or TurboTime() > 90 * 60 then
         return false
     end
     local botName = bot:GetUnitName()
@@ -682,7 +689,7 @@ ____exports.ConsiderIsTimeToFarm = {}
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_antimage = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    local currentTime = DotaTime()
+    local currentTime = TurboTime()
     if currentTime > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 23000) then
         return true
     end
@@ -699,7 +706,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_arc_warden = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 15 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
+    if TurboTime() > 15 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
         return true
     end
     if HasItem(bot, "item_gloves") and not HasItem(bot, "item_hand_of_midas") and bot:GetGold() > 800 then
@@ -716,7 +723,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_axe = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_echo_sabre") and botNetWorth < 12000 then
@@ -732,7 +739,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_bloodseeker = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") and botNetWorth < 16000 then
@@ -810,7 +817,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_huskar = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_hurricane_pike") and botNetWorth < 18000 then
@@ -831,7 +838,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_juggernaut = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") and botNetWorth < 20000 then
@@ -858,7 +865,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_medusa = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") and botNetWorth < 16000 then
@@ -874,7 +881,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_nevermore = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
         return true
     end
     if not HasItem(bot, "item_skadi") and botNetWorth < 16000 then
@@ -896,7 +903,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_phantom_assassin = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_desolator") and botNetWorth < 16000 then
@@ -917,7 +924,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_phantom_lancer = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 23000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 23000) then
         return true
     end
     if not HasItem(bot, "item_skadi") and botNetWorth < 18000 then
@@ -941,7 +948,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_razor = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") and botNetWorth < 15000 then
@@ -963,7 +970,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_legion_commander = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 7 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_echo_sabre") and botNetWorth < 12000 then
@@ -979,7 +986,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_slark = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_invis_sword") and botNetWorth < 18000 then
@@ -1003,7 +1010,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_sven = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") then
@@ -1036,7 +1043,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_templar_assassin = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
+    if TurboTime() > 9 * 60 and (bot:GetLevel() < 25 or botNetWorth < 20000) then
         return true
     end
     if not HasItem(bot, "item_black_king_bar") and botNetWorth < 16000 then
@@ -1087,7 +1094,7 @@ end
 ____exports.ConsiderIsTimeToFarm.npc_dota_hero_tiny = function()
     local bot = GetBot()
     local botNetWorth = bot:GetNetWorth()
-    if DotaTime() > 10 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
+    if TurboTime() > 10 * 60 and (bot:GetLevel() < 25 or botNetWorth < 22000) then
         return true
     end
     if not HasItem(bot, "item_echo_sabre") and botNetWorth < 12000 then

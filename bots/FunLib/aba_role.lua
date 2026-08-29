@@ -138,7 +138,7 @@ ____exports.UpdateInvisEnemyStatus = function(bot)
             end
         end
         globalEnemyCheck = true
-    elseif globalEnemyCheck == true and DotaTime() > 10 * 60 and DotaTime() > lastCheck + 3 then
+    elseif globalEnemyCheck == true and (GetGameMode() == 23 and DotaTime() * 2 or DotaTime()) > 10 * 60 and DotaTime() > lastCheck + 3 then
         local enemies = bot:GetNearbyHeroes(1600, true, 0)
         if #enemies > 0 then
             do
