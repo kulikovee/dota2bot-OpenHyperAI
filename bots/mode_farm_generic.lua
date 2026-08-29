@@ -59,8 +59,7 @@ function GetDesire()
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.4)
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
 	local res = GetDesireHelper()
-	-- J.Utils.SetCachedVars(cacheKey, res)
-	return res
+	return J.ApplyModeHysteresis(bot, BOT_MODE_FARM, res)
 end
 
 function GetDesireHelper()
@@ -191,6 +190,14 @@ function GetDesireHelper()
 				return BOT_MODE_DESIRE_NONE
 			end
 		end
+    end
+
+    -- Neutral camp stacking: give a free support a reason to peel off and stack a
+    -- nearby own-jungle camp at the minute boundary. Placed after the safety gates
+    -- above so it only fires when the support is not needed for defense/roshan/etc.
+    local nStackDesire = J.Site.GetStackDesire(bot)
+    if nStackDesire > 0 and J.Site.GetStackableCamp(bot) ~= nil then
+        return nStackDesire
     end
 
     local nAllyHeroes_attacking = {}
@@ -366,6 +373,14 @@ function GetDesireHelper()
 	local nFarmRampEnd   = J.IsModeTurbo() and 14 * 60 or 20 * 60
 	local nFarmCap = RemapValClamped(DotaTime(), nFarmRampStart, nFarmRampEnd, 0.3, 0.6)
 
+	-- Late game (>30 min / turbo 18): stop farming almost completely. The team
+	-- must protect the ancient/towers (defend) and group-push the weakest lane
+	-- (push floor) instead, so farm desire has to lose to both. A tiny non-zero
+	-- cap is kept so a bot with genuinely nothing else to do still clears a wave.
+	if J.IsLateGame() then
+		nFarmCap = Min(nFarmCap, 0.03)
+	end
+
 	if GetGameMode() ~= GAMEMODE_MO
 	and J.Site.IsTimeToFarm(bot)
 	and not J.IsDefending(bot)
@@ -529,6 +544,28 @@ function Think()
 			    local mLoc = J.GetLocationTowardDistanceLocation(bot,RB,-700);
 				bot:Action_MoveToLocation(mLoc);
 				return;
+			end
+		end
+	end
+
+	-- Neutral camp stacking execution: approach the camp, aggro the neutrals, then
+	-- at the end of the minute drag them out of the spawn box toward our ancient so
+	-- a fresh camp spawns stacked on top. sec is (game seconds % 60), set above.
+	if J.Site.GetStackDesire(bot) > 0 then
+		local stack = J.Site.GetStackableCamp(bot)
+		if stack ~= nil then
+			if sec >= 57 then
+				bot:Action_MoveToLocation(stack.pullLoc)
+				return
+			end
+			if GetUnitToLocationDistance(bot, stack.loc) > 250 then
+				bot:Action_MoveToLocation(stack.loc)
+				return
+			end
+			local nStackNeutrals = bot:GetNearbyNeutralCreeps(600)
+			if nStackNeutrals ~= nil and #nStackNeutrals > 0 and J.IsValid(nStackNeutrals[1]) then
+				bot:Action_AttackUnit(nStackNeutrals[1], true)
+				return
 			end
 		end
 	end
@@ -1009,7 +1046,7 @@ function X.ShouldRun(bot)
 				
 	end
 	
-	-- 前期线上别顶着小兵打太凶
+	-- [Translated from Chinese] Early game: don't fight too hard while taking creep aggro in lane
 	if botLevel < 5
 	and bot:WasRecentlyDamagedByCreep(1)
 	and J.GetHP(bot) < 0.7
@@ -1073,7 +1110,7 @@ function X.ShouldRun(bot)
 	end
 	
 
-	-- 前期谨慎冲塔
+	-- [Translated from Chinese] Early game: be cautious diving towers
 	if botLevel <= 10 and DotaTime() > 0
 		and (#hEnemyHeroList > 0 or bot:GetHealth() < 700)
 	then

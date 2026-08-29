@@ -136,6 +136,42 @@ local WeakHeroes = {
     'npc_dota_hero_dark_willow',
     'npc_dota_hero_hoodwink',
     'npc_dota_hero_wisp',
+
+    -- Ed's choice:
+    'npc_dota_hero_ancient_apparition',
+    'npc_dota_hero_bane',
+    'npc_dota_hero_crystal_maiden',
+    'npc_dota_hero_dark_seer',
+    'npc_dota_hero_dazzle',
+    'npc_dota_hero_death_prophet',
+    'npc_dota_hero_enchantress',
+    'npc_dota_hero_grimstroke',
+    'npc_dota_hero_invoker',
+    'npc_dota_hero_keeper_of_the_light',
+    'npc_dota_hero_leshrac',
+    'npc_dota_hero_lich',
+    'npc_dota_hero_muerta',
+    'npc_dota_hero_oracle',
+    'npc_dota_hero_pugna',
+    'npc_dota_hero_shadow_demon',
+    -- 'npc_dota_hero_shadow_shaman',
+    'npc_dota_hero_storm_spirit',
+    'npc_dota_hero_warlock',
+    'npc_dota_hero_witch_doctor',
+    'npc_dota_hero_winter_wyvern',
+    'npc_dota_hero_techies',
+    'npc_dota_hero_sand_king',
+    'npc_dota_hero_centaur',
+    'npc_dota_hero_weaver',
+    'npc_dota_hero_templar_assassin',
+    'npc_dota_hero_slark',
+    'npc_dota_hero_riki',
+    'npc_dota_hero_kez',
+    'npc_dota_hero_hoodwink',
+    'npc_dota_hero_clinkz',
+    'npc_dota_hero_bounty_hunter',
+    'npc_dota_hero_chen',
+    'npc_dota_hero_ringmaster',
 }
 
 --==============================================================================
@@ -684,13 +720,28 @@ local function PickHeroForBotSlot(i, id)
 		local enemyNames = GetEnemyHeroNames()
 		local scored = ScoreCandidatesForTeam(team, rolePool, enemyNames, i)
 
+		-- Keep slots 1-3 to cores (IsCarry or not pure-support), 4-5 to supports; enforces 3+2.
+		local wantCore = i <= 3
+		local roleFiltered = {}
+		for _, cand in ipairs(scored) do
+			local isSupp = Role.IsSupport(cand.name)
+			local keep
+			if wantCore then
+				keep = Role.IsCarry(cand.name) or not isSupp
+			else
+				keep = isSupp
+			end
+			if keep then table.insert(roleFiltered, cand) end
+		end
+		local pickPool = (#roleFiltered > 0) and roleFiltered or scored
+
 		local teamName = (team == TEAM_RADIANT and 'Radiant' or 'Dire')
-		print('==== top 5 heroes for team: '..teamName..' pos: '..i..' id: '..id..' ====')
-		for k = 1, math.min(5, #scored) do
-			print(k, scored[k].score, scored[k].name)
+		print('==== top 5 heroes for team: '..teamName..' pos: '..i..' ('..(wantCore and 'core' or 'support')..') id: '..id..' ====')
+		for k = 1, math.min(5, #pickPool) do
+			print(k, pickPool[k].score, pickPool[k].name)
 		end
 
-		pick = SelectTopWithFuzz(scored)
+		pick = SelectTopWithFuzz(pickPool)
 
 		-- Fallback: if none are pickable (due to bans/repeats/weakcap), random available
 		if not pick then
@@ -903,7 +954,7 @@ function HandleLocaleSetting(locale)
 end
 
 -- Initialize a clean, staggered per-slot schedule once we’re allowed to pick.
--- Slots pick at: base + (slot-1)*step + jitter
+-- Slots pick at: base + (slot-1) * step
 local function InitPickScheduleOnce()
 	if PickSchedule.initialized then return end
 
@@ -915,15 +966,12 @@ local function InitPickScheduleOnce()
 	end
 
 	-- Tweak these three to taste:
-	local base  = GameTime() + 3          -- when the *first* bot may pick
-	local step  = GetTeam() * 3           -- spacing between slots
-	local jitter_min, jitter_max = 1, 3   -- small variability per slot
+	local base  = GameTime() + 5          -- when the *first* bot may pick
+	local step  = GetTeam() * 0           -- spacing between slots
 
 	local teamPlayers = GetTeamPlayers(GetTeam(), true)
 	for slot = 1, #teamPlayers do
-		-- tiny jitter per-slot for a more organic feel
-		local jitter = RandomFloat(jitter_min, jitter_max)
-		PickSchedule.NextPickAt[slot] = base + (slot - 1) * step + jitter
+		PickSchedule.NextPickAt[slot] = base + (slot - 1) * step
 	end
 
 	PickSchedule.initialized = true

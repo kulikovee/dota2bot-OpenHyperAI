@@ -138,6 +138,23 @@ function ____exports.GetPushDesireHelper(bot, lane)
     local bMyLane = bot:GetAssignedLane() == lane
     local isMidOrEarlyGame = gameState.isEarlyGame or gameState.isMidGame
     hEnemyAncient = gameState.enemyAncient
+    if gameState.aliveEnemyCount == 0 and gameState.aliveAllyCount >= 4 and gameState.averageLevel >= 4 then
+        if lane == Lane.Mid then
+            return 0.9
+        else
+            return BotModeDesire.VeryLow
+        end
+    end
+    if not gameState.isLaningPhase and gameState.aliveEnemyCount <= gameState.aliveAllyCount then
+        local alliesNearMid = #getCachedAlliesNearLoc(locationState.laneFronts[Lane.Mid], 2000)
+        if alliesNearMid >= 2 then
+            if lane == Lane.Mid then
+                return 0.82
+            else
+                return BotModeDesire.VeryLow
+            end
+        end
+    end
     local alliesHere = getCachedAlliesNearLoc(
         bot:GetLocation(),
         1600
@@ -207,11 +224,7 @@ function ____exports.GetPushDesireHelper(bot, lane)
             i = i + 1
         end
     end
-    local nH = jmz.Utils.NumHumanBotPlayersInTeam(GetOpposingTeam())
-    if nH > 0 and currentTime <= StartToPushTime then
-        return BOT_MODE_DESIRE_EXTRA_LOW
-    end
-    if jmz.IsDefending(bot) and nModeDesire >= 0.8 then
+if jmz.IsDefending(bot) and nModeDesire >= 0.8 then
         nMaxDesire = 0.75
     end
     local human, humanPing = jmz.GetHumanPing()
@@ -225,6 +238,14 @@ function ____exports.GetPushDesireHelper(bot, lane)
         if isPinged and lane == pingedLane and GameTime() < humanPing.time + pingTimeDelta then
             return 0.9
         end
+    end
+
+    local laneObjectiveTier = ____exports.GetLaneBuildingTier(lane)
+    if currentTime < 20 * 60 and laneObjectiveTier >= 2 then
+        return BotModeDesire.VeryLow
+    end
+    if currentTime < 30 * 60 and laneObjectiveTier >= 3 then
+        return BotModeDesire.VeryLow
     end
     if hEnemyAncient and hEnemyAncient ~= nil then
         if jmz.IsDoingTormentor(bot) and GetUnitToUnitDistance(bot, hEnemyAncient) > 4000 then
@@ -320,6 +341,9 @@ function ____exports.GetPushDesireHelper(bot, lane)
                 )
                 nPushDesire = nPushDesire + groupBonus
             end
+            if jmz.Utils.HasEnemyKeyAbilityOnCooldown() and #alliesHere >= 3 then
+                nPushDesire = nPushDesire + 0.2
+            end
             return RemapValClamped(
                 nPushDesire * jmz.GetHP(bot),
                 0,
@@ -328,6 +352,18 @@ function ____exports.GetPushDesireHelper(bot, lane)
                 nMaxDesire
             )
         end
+    end
+    if gameState.isLateGame and isCurrentLanePushLane then
+        return math.min(
+            RemapValClamped(
+                jmz.GetHP(bot),
+                0.35,
+                0.7,
+                0.3,
+                0.7
+            ),
+            nMaxDesire
+        )
     end
     return lane == Lane.Mid and BotModeDesire.VeryLow or BOT_MODE_DESIRE_EXTRA_LOW
 end
@@ -421,6 +457,10 @@ function ____exports.WhichLaneToPush(_bot, _lane)
     topLaneScore = presence_adjust(topLaneScore, vTop)
     midLaneScore = presence_adjust(midLaneScore, vMid)
     botLaneScore = presence_adjust(botLaneScore, vBot)
+    -- Bias toward mid in mid/late game — the primary win condition lane
+    if not gameState.isEarlyGame then
+        midLaneScore = midLaneScore * 0.7
+    end
     if topLaneScore < midLaneScore and topLaneScore < botLaneScore then
         return Lane.Top
     end

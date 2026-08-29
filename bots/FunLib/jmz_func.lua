@@ -1,5 +1,31 @@
 local J = {}
 
+-- Incumbency bonus for the active mode; damps 1-frame mode flip-flopping. Not on retreat.
+J.MODE_HYSTERESIS = 0.06
+function J.ApplyModeHysteresis(bot, thisMode, desire)
+	if desire > BOT_MODE_DESIRE_NONE and bot:GetActiveMode() == thisMode then
+		return desire + J.MODE_HYSTERESIS
+	end
+	return desire
+end
+
+-- Incoming damage to bot over `horizon`s from enemy heroes committing to it (predictive retreat).
+function J.GetIncomingHeroDamage(bot, horizon)
+	local total = 0
+	local nEnemies = J.GetNearbyHeroes(bot, 1400, true, BOT_MODE_NONE)
+	for _, enemy in pairs(nEnemies) do
+		if J.IsValidHero(enemy)
+		and not J.IsSuspiciousIllusion(enemy)
+		and (enemy:GetAttackTarget() == bot
+			or J.IsChasingTarget(enemy, bot))
+		then
+			local dmg = enemy:GetEstimatedDamageToTarget(true, bot, horizon, DAMAGE_TYPE_ALL)
+			total = total + bot:GetActualIncomingDamage(dmg, DAMAGE_TYPE_ALL)
+		end
+	end
+	return total
+end
+
 local bDebugMode = ( 1 == 10 )
 local tAllyIDList = GetTeamPlayers( GetTeam() )
 local tAllyHeroList = {}
@@ -156,7 +182,7 @@ function J.HasMovableUndyingModifier(botTarget, nDelay)
     return false
 end
 
---友军生物数量
+-- [Translated from Chinese] Allied unit count
 function J.GetUnitAllyCountAroundEnemyTarget( target, nRadius )
 
 	local targetLoc = target:GetLocation()
@@ -168,7 +194,7 @@ function J.GetUnitAllyCountAroundEnemyTarget( target, nRadius )
 end
 
 
---敌军生物数量
+-- [Translated from Chinese] Enemy unit count
 function J.GetAroundTargetEnemyUnitCount( target, nRadius )
 	local targetLoc = target:GetLocation()
 	return J.GetAroundTargetLocEnemyUnitCount( targetLoc, nRadius )
@@ -180,7 +206,7 @@ function J.GetAroundTargetLocEnemyUnitCount( targetLoc, nRadius )
 	return heroCount + creepCount
 end
 
---敌军英雄数量
+-- [Translated from Chinese] Enemy hero count
 function J.GetAroundTargetEnemyHeroCount( target, nRadius )
 
 	return J.GetNearbyAroundLocationUnitCount( true, true, nRadius, target:GetLocation() )
@@ -188,7 +214,7 @@ function J.GetAroundTargetEnemyHeroCount( target, nRadius )
 end
 
 
---通用数量
+-- [Translated from Chinese] Generic count
 function J.GetNearbyAroundLocationUnitCount( bEnemy, bHero, nRadius, vLoc )
 	-- local cacheKey = 'GetNearbyAroundLocationUnitCount'..tostring(nRadius) ..'-'..tostring(bEnemy)..'-'..tostring(bHero)..'-'..tostring(J.ToNearest500(vLoc.x))..'-'..tostring(J.ToNearest500(vLoc.y))
 	-- local cache = J.Utils.GetCachedVars(cacheKey, 0.5)
@@ -1046,7 +1072,7 @@ function J.CanCastOnTargetAdvanced( npcTarget )
 
 end
 
---加入时间后的进阶函数
+-- [Translated from Chinese] Advanced function that factors in time
 function J.CanCastUnitSpellOnTarget( npcTarget, nDelay )
 
 	for _, modifier in pairs( J.Buff["hero_has_spell_shield"] )
@@ -1073,7 +1099,7 @@ function J.CanKillTarget( npcTarget, dmg, dmgType )
 end
 
 
---未计算技能增强
+-- [Translated from Chinese] Does not account for ability amplification
 function J.WillKillTarget( npcTarget, dmg, dmgType, nDelay )
 
 	local targetHealth = npcTarget:GetHealth() + npcTarget:GetHealthRegen() * nDelay + 0.8
@@ -1087,7 +1113,7 @@ function J.WillKillTarget( npcTarget, dmg, dmgType, nDelay )
 end
 
 
---未计算技能增强
+-- [Translated from Chinese] Does not account for ability amplification
 function J.WillMixedDamageKillTarget( npcTarget, nPhysicalDamge, nMagicalDamage, nPureDamage, nDelay )
 
 	local targetHealth = npcTarget:GetHealth() + npcTarget:GetHealthRegen() * nDelay + 0.8
@@ -1106,7 +1132,7 @@ function J.WillMixedDamageKillTarget( npcTarget, nPhysicalDamge, nMagicalDamage,
 
 end
 
---计算了技能增强
+-- [Translated from Chinese] Accounts for ability amplification
 function J.WillMagicKillTarget( bot, npcTarget, dmg, nDelay )
 
 	local nDamageType = DAMAGE_TYPE_MAGICAL
@@ -1179,7 +1205,7 @@ function J.HasForbiddenModifier( npcTarget )
 			end
 		end
 		
-		-- 有的玩家太菜了，特地加一个判断让这个玩家舒服一点
+		-- [Translated from Chinese] Some players are quite weak, so add a check to make it easier for them
 		if not npcTarget:IsBot()
 		then
 			local nID = npcTarget:GetPlayerID()
@@ -1871,7 +1897,7 @@ function J.IsWillBeCastUnitTargetSpell( bot, nRadius )
 						else
 							local nCycle = npcEnemy:GetAnimCycle()
 							local nPoint = nAbility:GetCastPoint()
-							if nCycle > 0.1 and nPoint * ( 1 - nCycle ) < 0.27 --极限时机0.26
+							if nCycle > 0.1 and nPoint * ( 1 - nCycle ) < 0.27 -- [Translated from Chinese] tightest timing 0.26
 							then
 								return true
 							end
@@ -1915,7 +1941,51 @@ function J.IsWillBeCastPointSpell( bot, nRadius )
 end
 
 
---可躲避敌方非攻击弹道
+local sDangerousChanneledAbilities = {
+    enigma_black_hole = true,
+    bane_fiends_grip = true,
+    crystal_maiden_freezing_field = true,
+    witch_doctor_death_ward = true,
+    sandking_epicenter = true,
+    faceless_void_chronosphere = true,
+    magnataur_reverse_polarity = true,
+    warlock_rain_of_chaos = true,
+    phoenix_supernova = true,
+}
+
+-- Returns true when a nearby enemy is channeling or casting a dangerous teamfight ability.
+-- Use this to pre-activate BKB before the ability hits.
+function J.ShouldPreActivateBKB(bot)
+    if bot:IsMagicImmune() or bot:IsInvulnerable() then return false end
+    local nearbyEnemies = J.GetNearbyHeroes(bot, 1000, true, BOT_MODE_NONE)
+    for _, enemy in ipairs(nearbyEnemies) do
+        if J.IsValidHero(enemy) and (enemy:IsUsingAbility() or enemy:IsCastingAbility()) then
+            local ability = enemy:GetCurrentActiveAbility()
+            if ability ~= nil and sDangerousChanneledAbilities[ability:GetName()] then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+
+-- Sets a shared kill-commit signal: ally just stunned/rooted an enemy below 30% HP.
+function J.SetKillTarget(unit)
+    J.Utils.GameStates.killTarget = { unit = unit, expiresAt = GameTime() + 3 }
+end
+
+-- Returns the current kill-commit target, or nil if expired/dead/invalid.
+function J.GetKillTarget()
+    local kt = J.Utils.GameStates.killTarget
+    if kt == nil then return nil end
+    if GameTime() > kt.expiresAt then J.Utils.GameStates.killTarget = nil; return nil end
+    if not J.IsValidHero(kt.unit) or not kt.unit:IsAlive() then J.Utils.GameStates.killTarget = nil; return nil end
+    return kt.unit
+end
+
+
+-- [Translated from Chinese] Can dodge enemy non-attack projectiles
 function J.IsProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -1940,7 +2010,7 @@ function J.IsProjectileIncoming( bot, range )
 end
 
 
---可反弹敌方非攻击弹道
+-- [Translated from Chinese] Can reflect enemy non-attack projectiles
 function J.IsUnitTargetProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -1969,7 +2039,7 @@ function J.IsUnitTargetProjectileIncoming( bot, range )
 end
 
 
---将被眩晕的弹道
+-- [Translated from Chinese] Projectiles that will be stunned
 function J.IsStunProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -1989,7 +2059,7 @@ function J.IsStunProjectileIncoming( bot, range )
 end
 
 
---攻击弹道
+-- [Translated from Chinese] Attack projectiles
 function J.IsAttackProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2007,7 +2077,7 @@ function J.IsAttackProjectileIncoming( bot, range )
 end
 
 
---非攻击敌方弹道
+-- [Translated from Chinese] Enemy non-attack projectiles
 function J.IsNotAttackProjectileIncoming( bot, range )
 
 	local incProj = bot:GetIncomingTrackingProjectiles()
@@ -2030,7 +2100,7 @@ function J.IsNotAttackProjectileIncoming( bot, range )
 end
 
 
---以下可少算但不可多算
+-- [Translated from Chinese] Below: may under-count but must not over-count
 function J.GetAttackProDelayTime( bot, nCreep )
 	if nCreep == nil then
 		print('[ERROR] nil creep target')
@@ -2097,7 +2167,7 @@ function J.GetAttackProDelayTime( bot, nCreep )
 end
 
 
---当前点 * 攻击间隔 / 1.0 = 当前时
+-- [Translated from Chinese] current point * attack interval / 1.0 = current time
 function J.GetCreepAttackActivityWillRealDamage( nUnit, nTime )
 
 	local bot = GetBot()
@@ -2849,7 +2919,7 @@ function J.SetQueuePtToINT( bot, bSoulRingUsed )
 
 end
 
--- 动力鞋/假腿状态
+-- [Translated from Chinese] Power Treads / Phase Boots state
 function J.IsPTReady( bot, status )
 
 	if not bot:IsAlive()
@@ -3541,32 +3611,61 @@ end
 -- NOTE: Each bot runs in its own Lua sandbox, so module-level state is per-bot only.
 -- Cross-bot coordination uses Valve API (GetAttackTarget, GetActiveMode) not shared Lua state.
 
+-- Hero-specific target priority multipliers (folded in from the attack-mode override).
+-- >1 = focus harder (squishy/high-threat backline), <1 = deprioritize (tanky/slippery).
+-- Conditional heroes (Bristleback facing, Enchantress ult) are handled in ScoreEnemyTarget.
+J.HeroTargetPriority = {
+	['npc_dota_hero_sniper']        = 4,
+	['npc_dota_hero_lina']          = 3,
+	['npc_dota_hero_nevermore']     = 3,
+	['npc_dota_hero_jakiro']        = 2.5,
+	['npc_dota_hero_drow_ranger']   = 2,
+	['npc_dota_hero_crystal_maiden'] = 2,
+}
+
 -- Score an enemy for target prioritization. Higher score = better target.
 -- Uses Valve API for cross-bot coordination (ally:GetAttackTarget()).
 -- Per-bot state (chase fatigue) stored on bot handle to survive across ticks.
+-- Sentinel returned for enemies that must never be selected as a target.
+-- Kept below GetBestTeamTarget's initial bestScore so an all-invalid enemy list
+-- correctly yields nil (falling through to the weakest-unit fallback).
+J.SCORE_INVALID_TARGET = -1000
 function J.ScoreEnemyTarget(bot, enemy, alliesNearby)
 	if not J.IsValidHero(enemy) or not J.CanBeAttacked(enemy) or J.IsSuspiciousIllusion(enemy) then
-		return -1
+		return J.SCORE_INVALID_TARGET
 	end
-	if J.CannotBeKilled(bot, enemy) then return -1 end
-	if J.HasForbiddenModifier(enemy) then return -1 end
+	if J.CannotBeKilled(bot, enemy) then return J.SCORE_INVALID_TARGET end
+	if J.HasForbiddenModifier(enemy) then return J.SCORE_INVALID_TARGET end
 
-	-- Skip enemies in dangerous defensive states
+	-- Skip enemies in dangerous defensive / untargetable-value states
 	if enemy:HasModifier('modifier_abaddon_borrowed_time')
 	or enemy:HasModifier('modifier_item_aeon_disk_buff')
 	or enemy:HasModifier('modifier_ursa_enrage')
 	or enemy:HasModifier('modifier_troll_warlord_battle_trance')
 	or enemy:HasModifier('modifier_winter_wyvern_cold_embrace')
+	or enemy:HasModifier('modifier_necrolyte_reapers_scythe')
+	or enemy:HasModifier('modifier_skeleton_king_reincarnation_scepter_active')
 	then
-		return -1
+		return J.SCORE_INVALID_TARGET
 	end
 
 	local score = 0
 	local dist = GetUnitToUnitDistance(bot, enemy)
 	local enemyHP = J.GetHP(enemy)
+	local enemyName = enemy:GetUnitName()
 
-	-- 1. Killability: low HP enemies are highest priority
-	score = score + (1 - enemyHP) * 50
+	-- Hero priority multiplier (with conditional overrides)
+	local prio = J.HeroTargetPriority[enemyName] or 1
+	if enemyName == 'npc_dota_hero_bristleback' then
+		prio = enemy:IsFacingLocation(bot:GetLocation(), 90) and 1 or 0.5
+	elseif enemyName == 'npc_dota_hero_enchantress' and enemy:GetLevel() >= 6 then
+		prio = 0.5
+	end
+
+	-- 1. Killability: low HP enemies are highest priority (scaled by hero priority)
+	score = score + (1 - enemyHP) * 50 * prio
+	-- baseline priority so high-value targets are still preferred at full HP
+	score = score + (prio - 1) * 8
 
 	-- 2. Offensive threat: dangerous enemies should be dealt with
 	local offPower = enemy:GetRawOffensivePower()
@@ -3595,6 +3694,14 @@ function J.ScoreEnemyTarget(bot, enemy, alliesNearby)
 		score = score + 5  -- slight bonus for removing core damage
 	else
 		score = score + 8  -- supports are easier kills, remove their disables
+	end
+
+	-- 5b. Tower hugging: deprioritize enemies sitting under their tower in early/mid game
+	if J.IsEarlyGame() or J.IsMidGame() then
+		local nEnemyTowers = bot:GetNearbyTowers(1600, true)
+		if J.IsValidBuilding(nEnemyTowers[1]) and J.IsInRange(enemy, nEnemyTowers[1], 800) then
+			score = score - 15
+		end
 	end
 
 	-- 6. Chase fatigue: per-bot tracking stored on bot handle
@@ -3633,7 +3740,9 @@ function J.GetBestTeamTarget(bot, enemyHeroes, allyHeroes)
 	if not enemyHeroes or #enemyHeroes == 0 then return nil end
 
 	local bestTarget = nil
-	local bestScore = -999
+	-- Start at the invalid sentinel so untargetable enemies (which score the sentinel)
+	-- are never selected; only a strictly-better real score wins.
+	local bestScore = J.SCORE_INVALID_TARGET
 
 	for _, enemy in pairs(enemyHeroes) do
 		local score = J.ScoreEnemyTarget(bot, enemy, allyHeroes)
@@ -6739,5 +6848,46 @@ function J.GetUltLoc(bot, target, nManaCost, nCastRange, s)
 	return dest
 end
 
+-- Known dangerous enemy AoE zones: thinker modifier (on the placed entity), effect radius, and
+-- the debuff applied to units inside (used as a fallback when the thinker entity is not visible).
+local DANGER_AOE_ZONES = {
+    { thinker = 'modifier_sniper_shrapnel_thinker',   radius = 500, debuff = 'modifier_sniper_shrapnel_slow' },
+    { thinker = 'modifier_riki_smoke_screen_thinker', radius = 425, debuff = 'modifier_riki_smoke_screen' },
+    -- Upheaval: thinker modifier uncertain; scan UNIT_LIST_ALL and debuff fallback both use the same name
+    { thinker = 'modifier_warlock_upheaval',           radius = 650, debuff = 'modifier_warlock_upheaval' },
+    -- Macropyre moves slowly; no confirmed thinker name, rely on debuff
+    { debuff = 'modifier_jakiro_macropyre_burn', radius = 300 },
+}
+
+-- Returns true if the given location overlaps a known dangerous enemy AoE zone.
+-- Primary: scan UNIT_LIST_ALL for thinker entities carrying a known thinker modifier.
+-- Fallback: check allied units near the location for the zone's debuff modifier.
+function J.IsLocationInDangerousAoe(loc)
+    for _, unit in pairs(GetUnitList(UNIT_LIST_ALL)) do
+        if not unit:IsNull() and unit:IsAlive() and unit:GetTeam() ~= GetTeam() then
+            for _, spec in ipairs(DANGER_AOE_ZONES) do
+                if spec.thinker
+                   and unit:HasModifier(spec.thinker)
+                   and GetUnitToLocationDistance(unit, loc) < spec.radius
+                then
+                    return true
+                end
+            end
+        end
+    end
+    for _, unit in pairs(GetUnitList(UNIT_LIST_ALLIES)) do
+        if J.IsValid(unit) then
+            for _, spec in ipairs(DANGER_AOE_ZONES) do
+                if spec.debuff
+                   and unit:HasModifier(spec.debuff)
+                   and GetUnitToLocationDistance(unit, loc) < spec.radius
+                then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
 
 return J

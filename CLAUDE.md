@@ -58,3 +58,4 @@ When user says "update for patch X.XX" or provides patch notes:
 - **Always update BOTH neutral item files** (Buff/ AND FretBots/)
 - **Verify on Liquipedia** before trusting patch note summaries about ability names
 - **Test in-game** after changes -- some things can only be verified at runtime
+- **Keep comments to a bare minimum** -- comment only non-obvious *why*, never *what*; no narration or rationale blocks. Prefer self-explanatory code and short names over prose. Don't restate what the code plainly does.

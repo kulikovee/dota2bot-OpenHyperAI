@@ -29,7 +29,7 @@ function GetDesire()
 	return res
 end
 function GetDesireHelper()
-	-- 如果在打高地 就别撤退去干别的
+	-- [Translated from Chinese] If pushing high ground, don't peel off to do something else
 	if J.Utils.IsTeamPushingSecondTierOrHighGround(bot) then
 		return BOT_MODE_DESIRE_NONE
 	end
@@ -37,7 +37,7 @@ function GetDesireHelper()
     if enemiesAtAncient >= 1 then
         return BOT_MODE_DESIRE_NONE
     end
-    -- 核心已经很肥 不需要浪费时间去打tormentor
+    -- [Translated from Chinese] Cores are already fat; no need to waste time on Tormentor
     if J.GetCoresAverageNetworth() >= 23000 then
         return BOT_MODE_DESIRE_NONE
     end

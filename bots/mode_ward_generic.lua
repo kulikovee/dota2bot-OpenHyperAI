@@ -12,6 +12,9 @@ Customize.ThinkLess = Customize.Enable and Customize.ThinkLess or 1
 
 local nObserverWardCastRange = 500
 local nSentryWardCastRange = 500
+local nMaxDistanceToGoPlaceWard = 3200
+local nMinObserverSeparation = 1600 * 2
+local nMinSentrySeparation = 1200 * 2
 
 local ObserverWard = nil
 local SentryWard = nil
@@ -19,8 +22,12 @@ local SentryWard = nil
 local hTargetSpot = nil
 local fLastWardPlantTime = -math.huge
 
+-- Which ward type the current hTargetSpot was selected for, so Think plants the matching
+-- type instead of letting the observer branch hijack a sentry target (or vice versa).
+local bTargetIsSentry = false
+
 function GetDesire()
-	if J.GetPosition(bot) <= 3 then return false end
+	-- Every bot (cores included) can ward now, not just supports.
 	-- local cacheKey = 'GetWardDesire'..tostring(bot:GetPlayerID())
 	-- local cachedVar = J.Utils.GetCachedVars(cacheKey, 0.6 * (1 + Customize.ThinkLess))
 	-- if DotaTime() > 30 and cachedVar ~= nil then return cachedVar end
@@ -33,76 +40,95 @@ function GetDesireHelper()
         return BOT_MODE_DESIRE_NONE
     end
 
-	-- 如果在打高地 就别撤退去干别的
-	if J.Utils.IsTeamPushingSecondTierOrHighGround(bot) then
-		return BOT_MODE_DESIRE_NONE
-	end
 	local enemiesAtAncient = J.Utils.CountEnemyHeroesNear(GetAncient(GetTeam()):GetLocation(), 3200)
     if enemiesAtAncient >= 1 then
         return BOT_MODE_DESIRE_NONE
     end
 
+    -- Detect ward items (a dispenser doubles as both observer and sentry).
+    ObserverWard = nil
+    SentryWard = nil
     for i = 0, 5 do
         local hItem = bot:GetItemInSlot(i)
         if hItem then
             local sItemName = hItem:GetName()
-            if sItemName == 'item_ward_observer' or sItemName == 'item_ward_dispenser' then
+            if sItemName == 'item_ward_observer' then
                 ObserverWard = hItem
-				break
-            end
-        end
-    end
-
-    -- Observer
-    if J.CanCastAbility(ObserverWard) then
-        local hAvailabeObserverWardSpots = W.GetAvailabeObserverWardSpots(bot)
-        hTargetSpot = W.GetClosestObserverWardSpot(bot, hAvailabeObserverWardSpots)
-		if hTargetSpot and (not X.IsEnemyCloserToWardLocation(hTargetSpot.location) or J.IsRealInvisible(bot)) then
-			if DotaTime() < 0 and DotaTime() > (J.IsModeTurbo() and -45 or -60) then
-				return BOT_MODE_DESIRE_ABSOLUTE
-			end
-
-			if DotaTime() > fLastWardPlantTime + 1.0 then
-				if GetUnitToLocationDistance(bot, hTargetSpot.location) <= 3200 then
-					return BOT_MODE_DESIRE_VERYHIGH
-				end
-			end
-		end
-    end
-
-	for i = 0, 5 do
-        local hItem = bot:GetItemInSlot(i)
-        if hItem then
-            local sItemName = hItem:GetName()
-            if sItemName == 'item_ward_sentry' or sItemName == 'item_ward_dispenser' then
+            elseif sItemName == 'item_ward_sentry' then
                 SentryWard = hItem
-				break
+            elseif sItemName == 'item_ward_dispenser' then
+                ObserverWard = hItem
+                SentryWard = hItem
             end
         end
     end
 
-    -- Sentry
-    if J.CanCastAbility(SentryWard) then
-        local hPossibleSentryWardSpots = W.GetPossibleSentryWardSpots(bot)
-        hTargetSpot = W.GetClosestSentryWardSpot(bot, hPossibleSentryWardSpots)
-		if hTargetSpot and (not X.IsEnemyCloserToWardLocation(hTargetSpot.location) or J.IsRealInvisible(bot)) then
-			if DotaTime() > fLastWardPlantTime + 1.0 then
-				if GetUnitToLocationDistance(bot, hTargetSpot.location) <= 3200 then
-					return BOT_MODE_DESIRE_VERYHIGH
-				end
-			end
-		end
+    -- 1) Observer placement (primary vision) -- head to the nearest available observer
+    --    spot. Observers and sentries are placed independently (no pairing).
+    if J.CanCastAbility(ObserverWard) then
+        local spot = W.GetClosestObserverWardSpot(bot, W.GetAvailabeObserverWardSpots(bot))
+        if spot and (not X.IsEnemyCloserToWardLocation(spot.location) or J.IsRealInvisible(bot)) then
+            if DotaTime() > fLastWardPlantTime + 1.0 and GetUnitToLocationDistance(bot, spot.location) <= nMaxDistanceToGoPlaceWard then
+                hTargetSpot = spot
+                bTargetIsSentry = false
+                return BOT_MODE_DESIRE_VERYHIGH
+            end
+        end
     end
 
-	return BOT_MODE_DESIRE_NONE
+    -- 2) Sentry placement (detection) -- head to the nearest available sentry spot.
+    if J.CanCastAbility(SentryWard) then
+        local spot = W.GetClosestSentryWardSpot(bot, W.GetPossibleSentryWardSpots(bot))
+        if spot and (not X.IsEnemyCloserToWardLocation(spot.location) or J.IsRealInvisible(bot)) then
+            if DotaTime() > fLastWardPlantTime + 1.0 and GetUnitToLocationDistance(bot, spot.location) <= nMaxDistanceToGoPlaceWard then
+                hTargetSpot = spot
+                bTargetIsSentry = true
+                return BOT_MODE_DESIRE_VERYHIGH
+            end
+        end
+    end
+
+    return BOT_MODE_DESIRE_NONE
+end
+
+-- Abandon a ward spot (debounced) if we stop getting closer; cliff spots are unpathable and
+-- would otherwise make the bot idle in place forever.
+local WARD_APPROACH_STALL_TIME  = 2.0
+local WARD_UNREACHABLE_DEBOUNCE = 15
+local wardApproachSpot      = nil
+local wardApproachLastDist  = nil
+local wardApproachStallStart = 0
+
+local function ApproachWardSpotOrAbandon(spot)
+	if wardApproachSpot ~= spot then
+		wardApproachSpot = spot
+		wardApproachLastDist = nil
+		wardApproachStallStart = DotaTime()
+	end
+	local d = GetUnitToLocationDistance(bot, spot.location)
+	if wardApproachLastDist == nil or d < wardApproachLastDist - 15 then
+		wardApproachLastDist = d
+		wardApproachStallStart = DotaTime()
+	end
+	if DotaTime() - wardApproachStallStart > WARD_APPROACH_STALL_TIME then
+		spot.unreachable_until = DotaTime() + WARD_UNREACHABLE_DEBOUNCE
+		hTargetSpot = nil
+		wardApproachSpot = nil
+		return
+	end
+	bot:Action_MoveToLocation(spot.location)
 end
 
 function Think()
 	if J.CanNotUseAction(bot) then return end
 	if J.Utils.IsBotThinkingMeaningfulAction(bot, Customize.ThinkLess, "ward") then return end
 	if hTargetSpot then
-		if ObserverWard and J.CanCastAbility(ObserverWard) then
+		if not bTargetIsSentry and ObserverWard and J.CanCastAbility(ObserverWard) then
 			if GetUnitToLocationDistance(bot, hTargetSpot.location) <= nObserverWardCastRange then
+				if W.IsOtherWardClose(hTargetSpot.location, 'npc_dota_observer_wards', nMinObserverSeparation, true, false) then
+					hTargetSpot = nil
+					return
+				end
 				if ObserverWard:GetName() == 'item_ward_observer' then
 					bot:Action_UseAbilityOnLocation(ObserverWard, hTargetSpot.location)
 				else
@@ -115,35 +141,35 @@ function Think()
 				end
 
 				hTargetSpot.plant_time_obs = DotaTime()
+				fLastWardPlantTime = DotaTime()
 				return
 			else
-				bot:Action_MoveToLocation(hTargetSpot.location)
+				ApproachWardSpotOrAbandon(hTargetSpot)
 				return
 			end
 		end
 
-		if SentryWard and J.CanCastAbility(SentryWard) then
+		if bTargetIsSentry and SentryWard and J.CanCastAbility(SentryWard) then
 			if GetUnitToLocationDistance(bot, hTargetSpot.location) <= nSentryWardCastRange then
-				local fLength = 0
-				if W.IsOtherWardClose(hTargetSpot.location, 'npc_dota_observer_wards', 300, true, false) then
-					fLength = 30
+				if W.IsOtherWardClose(hTargetSpot.location, 'npc_dota_sentry_wards', nMinSentrySeparation, true, false) then
+					hTargetSpot = nil
+					return
 				end
-
 				if SentryWard:GetName() == 'item_ward_sentry' then
-					bot:Action_UseAbilityOnLocation(SentryWard, hTargetSpot.location + RandomVector(fLength))
+					bot:Action_UseAbilityOnLocation(SentryWard, hTargetSpot.location + RandomVector(5))
 				else
 					if SentryWard:GetToggleState() == true then
 						bot:Action_UseAbilityOnEntity(SentryWard, bot)
 						return
 					else
-						bot:Action_UseAbilityOnLocation(SentryWard, hTargetSpot.location + RandomVector(fLength))
+						bot:Action_UseAbilityOnLocation(SentryWard, hTargetSpot.location + RandomVector(5))
 					end
 				end
 
 				hTargetSpot.plant_time_sentry = DotaTime()
 				return
 			else
-				bot:Action_MoveToLocation(hTargetSpot.location)
+				ApproachWardSpotOrAbandon(hTargetSpot)
 				return
 			end
 		end

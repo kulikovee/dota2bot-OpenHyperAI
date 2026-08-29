@@ -76,9 +76,7 @@ function GetDesire()
 
     local res = GetDesireHelper()
     res = CapForLanePush(res)
-
-    -- J.Utils.SetCachedVars(cacheKey, res)
-    return res
+    return J.ApplyModeHysteresis(bot, BOT_MODE_TEAM_ROAM, res)
 end
 function GetDesireHelper()
     if bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() or not string.find(botName, "hero") or bot:IsIllusion() then
@@ -140,7 +138,7 @@ function GetDesireHelper()
         return RemapValClamped(J.GetHP(bot), 0.1, 0.8, BOT_MODE_DESIRE_NONE, nDesire)
     end
 
-    if J.IsInLaningPhase() and bot:HasModifier('modifier_warlock_upheaval') then
+    if J.IsLocationInDangerousAoe(bot:GetLocation()) then
         IsAvoidingAbilityZone = true
         return BOT_ACTION_DESIRE_VERYHIGH + 0.1
     end
@@ -1665,7 +1663,7 @@ function TrySellOrDropItem()
 	then
 		lastCheckBotToDropTime = DotaTime()
 
-		-- 再尝试丢/卖掉
+		-- [Translated from Chinese] Try to drop/sell it again
 		if bot:GetLevel() >= 6 and bot:GetNetWorth() >= 14000 and Utils.CountBackpackEmptySpace(bot) <= 1 then
 			for i = 1, #Item['tEarlyConsumableItem']
 			do

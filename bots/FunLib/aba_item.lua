@@ -186,9 +186,9 @@ Item['sBasicItems'] = {
 	'item_wind_lace',
 	'item_ward_observer',
 	'item_ward_sentry',
-	'item_blitz_knuckles', --闪电指套
-	'item_voodoo_mask', --巫毒面具
-	'item_fluffy_hat', --毛毛帽
+	'item_blitz_knuckles',
+	'item_voodoo_mask',
+	'item_fluffy_hat',
 	'item_blood_grenade',
 	'item_wizard_hat',
 	'item_chasm_stone',
@@ -807,8 +807,8 @@ Item["item_disperser"] 							= GetItemComponents( 'item_disperser' )[1]
 Item["item_blood_grenade"] 						= GetItemComponents( 'item_blood_grenade' )[1]
 
 ---------- 7.35 NEW ITEMS ---------------
-Item["item_angels_demise"] 						= GetItemComponents( 'item_angels_demise' )[1] --绝刃
-Item["item_devastator"] 						= GetItemComponents( 'item_devastator' )[1] --圣斧
+Item["item_angels_demise"] 						= GetItemComponents( 'item_angels_demise' )[1]
+Item["item_devastator"] 						= GetItemComponents( 'item_devastator' )[1]
 
 ---------- 7.41 NEW ITEMS ---------------
 Item["item_essence_distiller"]				= GetItemComponents( 'item_essence_distiller' )[1]
@@ -817,7 +817,7 @@ Item["item_hydras_breath"]					= GetItemComponents( 'item_hydras_breath' )[1]
 Item["item_consecrated_wraps"]				= GetItemComponents( 'item_consecrated_wraps' )[1]
 Item["item_crellas_crozier"]				= GetItemComponents( 'item_crellas_crozier' )[1]
 
---新自定义物品
+-- [Translated from Chinese] New custom items
 Item['item_new_1']	= GetItemComponents( 'item_new_1' )[1]
 
 Item['item_new_2']	= GetItemComponents( 'item_new_2' )[1]
@@ -1097,7 +1097,7 @@ function Item.IsDebugItem( sItemName )
 
 end
 
---重点关注的物品
+-- [Translated from Chinese] Items of key interest
 function Item.IsSpecifiedItem( sItemName )
 
 	return tSpecifiedItemIndex[sItemName] == true
@@ -1173,7 +1173,7 @@ function Item.IsItemInTargetHero( sItemName, bot )
 	return nItemSolt >= 0 and ( nItemSolt <= 8 or Item.IsTopItem( sItemName ) )
 end
 
---获取物品当前不重复基础构造
+-- [Translated from Chinese] Get the item's current non-duplicated base build
 function Item.GetBasicItems( sItemList )
 
 	local bot = GetBot()
@@ -1196,9 +1196,9 @@ function Item.GetBasicItems( sItemList )
 					tBasicItem[#tBasicItem + 1] = v
 			end
 		else
-			if Item.GetItemCount( GetBot(), v ) <= 1 --能修复"两个"系列重复的问题
+			if Item.GetItemCount( GetBot(), v ) <= 1 -- [Translated from Chinese] Fixes the "two-of-a-kind" duplicate issue
 			then
-				bot.sLastRepeatItem = v	--能修复单重重复的问题
+				bot.sLastRepeatItem = v	-- [Translated from Chinese] Fixes the single-duplicate issue
 			end
 		end
 	end
@@ -1280,6 +1280,68 @@ function Item.GetItemCharges( bot, itemName )
 	end
 
 	return charges
+
+end
+
+
+-- Dispenser-aware ward charge count. When a bot carries both an observer and a sentry ward
+-- they auto-combine into 'item_ward_dispenser', which stores observer charges in
+-- GetCurrentCharges() and sentry charges in GetSecondaryCharges(). Plain GetItemCharges
+-- misses those. sWardType is 'item_ward_observer' or 'item_ward_sentry'.
+-- Count ward charges of sWardType carried by a single unit (bot or courier), across its item
+-- slots. A dispenser holds observer charges (primary) and sentry charges (secondary).
+local function CountWardChargesOnUnit( unit, sWardType )
+
+	if unit == nil then return 0 end
+
+	local charges = 0
+	for i = 0, 16
+	do
+		local item = unit:GetItemInSlot( i )
+		if item ~= nil
+		then
+			local sName = item:GetName()
+			if sName == sWardType
+			then
+				charges = charges + item:GetCurrentCharges()
+			elseif sName == 'item_ward_dispenser'
+			then
+				if sWardType == 'item_ward_observer' then
+					charges = charges + item:GetCurrentCharges()
+				elseif sWardType == 'item_ward_sentry' then
+					charges = charges + item:GetSecondaryCharges()
+				end
+			end
+		end
+	end
+
+	return charges
+
+end
+
+-- The bot's own courier (nil if none). Couriers are per-player since 7.23; match by player id.
+local function GetOwnCourier( bot )
+
+	local nPlayerID = bot:GetPlayerID()
+	for nCourierID = 0, 4
+	do
+		local courier = GetCourier( nCourierID )
+		if courier ~= nil and courier:GetPlayerID() == nPlayerID
+		then
+			return courier
+		end
+	end
+
+	return nil
+
+end
+
+function Item.GetWardCharges( bot, sWardType )
+
+	-- Count wards the bot holds AND wards sitting on its courier, so freshly-bought wards
+	-- being delivered by the donkey aren't missed (which would cause over-buying).
+	return CountWardChargesOnUnit( bot, sWardType )
+		+ CountWardChargesOnUnit( GetOwnCourier( bot ), sWardType )
 
 end
 

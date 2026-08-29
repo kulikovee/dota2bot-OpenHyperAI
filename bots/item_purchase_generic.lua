@@ -770,7 +770,7 @@ function ItemPurchaseThink()
 	-- Init Healing Items in Lane; works for now
 	if J.IsInLaningPhase()
 	then
-		if botLevel < 6
+		if botLevel < 12
 		and bot:IsAlive()
 		and botCourierValue == 0
 		and bot:FindItemSlot('item_flask') < 0
@@ -785,7 +785,7 @@ function ItemPurchaseThink()
 		and not bot:HasModifier('modifier_warlock_shadow_word')
 		and not IsThereHealingInStash(bot)
 		and Item.GetEmptyInventoryAmount(bot) >= 1
-		and J.GetHP(bot) < 0.5
+		and J.GetHP(bot) < 0.85
 		then
 			local partner = J.GetLanePartner(bot)
 
@@ -857,31 +857,29 @@ function ItemPurchaseThink()
 	end
 
 	-- Observer and Sentry Wards
-	if J.GetPosition(bot) == 4 and DotaTime() > 300 and botWorth < 25000
-	then
-		local wardType = 'item_ward_sentry'
-
-		if GetItemStockCount(wardType) > 1
-		and botGold >= GetItemCost(wardType)
-		and Item.GetEmptyInventoryAmount(bot) >= 2
-		and Item.GetItemCharges(bot, wardType) < 1
-		and botCourierValue == 0
-		then
-			bot:ActionImmediate_PurchaseItem(wardType)
-		end
-	end
-
-	if J.GetPosition(bot) == 5 and botWorth < 25000
+	if botWorth < 25000
 	then
 		local wardType = 'item_ward_observer'
+		local isObserverBought = false
+		local hasObserver = Item.GetWardCharges(bot, wardType) > 0
 
-		if GetItemStockCount(wardType) > 1
+		if GetItemStockCount(wardType) > 2
 		and botGold >= GetItemCost(wardType)
 		and Item.GetEmptyInventoryAmount(bot) >= 2
-		and Item.GetItemCharges(bot, wardType) < 2
+		and not hasObserver
 		and botCourierValue == 0
 		then
+            isObserverBought = true
 			bot:ActionImmediate_PurchaseItem(wardType)
+		end
+
+		local sentryType = 'item_ward_sentry'
+		if GetItemStockCount(sentryType) > 3
+		and botGold >= GetItemCost(sentryType)
+		and ( isObserverBought or hasObserver )
+		and Item.GetWardCharges(bot, sentryType) < 1
+		then
+			bot:ActionImmediate_PurchaseItem(sentryType)
 		end
 	end
 

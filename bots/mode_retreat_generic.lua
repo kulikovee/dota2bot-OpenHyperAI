@@ -169,6 +169,12 @@ function GetDesireHelper()
     local bWeAreStronger = J.WeAreStronger(bot, 1600)
     local bTeamFight     = J.IsInTeamFight(bot, 1200)
 
+    -- Standing in a dangerous enemy AoE (shrapnel, upheaval, smoke screen, macropyre, etc.)
+    if J.IsLocationInDangerousAoe(botLocation) then
+        if #nEnemyHeroes >= 1 then return BOT_MODE_DESIRE_HIGH end
+        if botHP < 0.6 then return BOT_MODE_DESIRE_MODERATE end
+    end
+
     if bTeamFight and botName == "npc_dota_hero_skeleton_king"
         and bot:GetLevel() >= 6
     then
@@ -278,6 +284,29 @@ function GetDesireHelper()
         end
     end
 
+    -- Anti-juke: break off a solo over-chase we can't finish.
+    -- Reuses the per-bot chase-fatigue tracking populated by the focus-fire system
+    -- (J.GetBestTeamTarget). Only fires when we're not in a team fight, not clearly
+    -- stronger, the target has been chased 5s+, is still above half HP, has slipped
+    -- past 900 units, and no ally is near it (i.e. we alone are tunnel-visioning it).
+    if not bTeamFight
+        and not bWeAreStronger
+        and bot._chaseFatigue ~= nil
+        and J.IsValidHero(botTarget)
+    then
+        local fatigue = bot._chaseFatigue[botTarget:GetPlayerID()]
+        if fatigue ~= nil
+            and (DotaTime() - fatigue.startTime) > 5.0
+            and J.GetHP(botTarget) > 0.5
+            and GetUnitToUnitDistance(bot, botTarget) > 900
+        then
+            local nAlliesNearTarget = J.GetAlliesNearLoc(botTarget:GetLocation(), 600)
+            if #nAlliesNearTarget == 0 then
+                return BOT_MODE_DESIRE_HIGH
+            end
+        end
+    end
+
     -- should directly run
     if bot:IsAlive() then
         if fCurrentRunTime ~= 0 and DotaTime() < fCurrentRunTime + fShouldRunTime then
@@ -331,6 +360,26 @@ function GetDesireHelper()
         nAllyNearbyCount = nAllyNearbyCount + 1
     end
 
+    -- Skip if self-sustaining enough to keep fighting (Slark Shadow Dance, grave/promise).
+    local hShadowDance = bot:GetAbilityByName('slark_shadow_dance')
+    local bSelfSustain = bot:HasModifier('modifier_dazzle_shallow_grave')
+        or bot:HasModifier('modifier_oracle_false_promise_timer')
+        or bot:HasModifier('modifier_slark_shadow_dance')
+        or (hShadowDance ~= nil and J.CanCastAbility(hShadowDance))
+    -- Predictive retreat: bail before projected HP (after enemy burst) drops below a survivable floor.
+    if #nEnemyHeroes >= 1 and not bWeAreStronger and not bSelfSustain then
+        local horizon = 3.0
+        local incoming = J.GetIncomingHeroDamage(bot, horizon)
+        if incoming > 0 then
+            local effHP = bot:GetHealth() + botHealthRegen * horizon
+            local projected = (effHP - incoming) / bot:GetMaxHealth()
+            local floorHP = J.IsCore(bot) and 0.25 or 0.35
+            if projected < floorHP then
+                return RemapValClamped(projected, floorHP, -0.1, BOT_MODE_DESIRE_HIGH, BOT_MODE_DESIRE_ABSOLUTE)
+            end
+        end
+    end
+
     -- regen over 5s lookahead (unchanged)
     botHP = botHP + (botHealthRegen * 5.0 / bot:GetMaxHealth())
     botMP = botMP + (botManaRegen * 5.0 / bot:GetMaxMana())
@@ -379,12 +428,16 @@ function GetDesireHelper()
     end
 
     if bot:DistanceFromFountain() > 4000 then
-        if (nEnemyNearbyCount == 0 and unseenCount == 0) and #nEnemyTowers == 0 then nDesire = nDesire - 0.25 end
+        -- only reduce desire when reasonably healthy; low-HP bots should keep retreating to heal
+        if (nEnemyNearbyCount == 0 and unseenCount == 0) and #nEnemyTowers == 0 and botHP >= 0.5 then nDesire = nDesire - 0.25 end
     end
 
     if J.IsInLaningPhase() then
+        -- don't return to lane until 75% HP; below that keep retreating to heal up
+        local bActivelyHealing = bot:HasModifier('modifier_tango_heal') or bot:HasModifier('modifier_flask_healing') or bot:HasModifier('modifier_filler_heal')
+        local nReengageHP = bActivelyHealing and 0.6 or 0.75
         if not bot:WasRecentlyDamagedByAnyHero(3.0)
-            and botHP > 0.25
+            and botHP > nReengageHP
             and bot:DistanceFromFountain() > 4000
             and (#J.GetHeroesTargetingUnit(nEnemyHeroes, bot) == 0)
         then

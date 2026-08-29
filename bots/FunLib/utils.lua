@@ -868,7 +868,7 @@ ____exports.ImportantSpells = {
 }
 ____exports.ImportantItems = {"item_black_king_bar", "item_refresher"}
 avoidanceZones = {}
-____exports.GameStates = {defendPings = nil, recentDefendTime = -200, cachedVars = nil, twinGates = {}}
+____exports.GameStates = {defendPings = nil, recentDefendTime = -200, cachedVars = nil, twinGates = {}, killTarget = nil}
 ____exports.LoneDruid = {}
 ____exports.FrameProcessTime = 0.06
 ____exports.EstimatedEnemyRoles = {npc_dota_hero_any = {lane = Lane.Mid, role = 2}}
@@ -1153,10 +1153,7 @@ end
 -- @returns The ally if found, null otherwise.
 function ____exports.FindAllyWithName(name)
     for ____, ally in ipairs(GetUnitList(UnitType.AlliedHeroes)) do
-        if ____exports.IsValidHero(ally) and ({string.find(
-            ally:GetUnitName(),
-            name
-        )}) then
+        if ____exports.IsValidHero(ally) and string.find(ally:GetUnitName(), name) ~= nil then
             return ally
         end
     end
@@ -2094,8 +2091,26 @@ function ____exports.HasTeamMemberWithCriticalSpellInCooldown(targetLoc)
     end
     return false
 end
+function ____exports.HasEnemyKeyAbilityOnCooldown()
+    for ____, playerId in ipairs(GetTeamPlayers(GetOpposingTeam())) do
+        local enemy = GetTeamMember(playerId)
+        if enemy ~= nil and enemy:IsAlive() then
+            local heroName = enemy:GetUnitName()
+            local spells = ____exports.ImportantSpells[heroName]
+            if spells ~= nil then
+                for ____, abilityName in ipairs(spells) do
+                    local ability = enemy:GetAbilityByName(abilityName)
+                    if ____exports.IsValidAbility(ability) and ability:GetCooldownTimeRemaining() > 3 then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
 --- Check if the team has a member with a critical item in cooldown when the bot walks & arrives to the location.
--- 
+--
 -- @param bot - The bot to check.
 -- @param targetLoc - The location to check.
 -- @returns True if the team has a member with a critical item in cooldown, false otherwise.
