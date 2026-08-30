@@ -382,6 +382,21 @@ Still open (deliberately — not "cheap"): **R1** (all-heroes focus-fire rollout
 needs testing/opt-out, not a code tweak), **R2** (graceful coordination
 degradation — a design rework), and the R9 cosmetic items.
 
+### Instrumentation added (`FunLib/debug_desire_log.lua`)
+
+A read-only logger, hooked once into `AbilityUsageThink`, prints each bot's winning
+mode + desire, HP, attack target, and the shared coordination phase once per second
+(to `console.<matchid>.log`). It changes no behavior and is toggled by `ENABLED` in
+that file (currently ON). Use the next lobby run to answer the open questions with
+data instead of inference:
+- **R10:** during a coordinator `DISENGAGE`, do bloodied bots actually flip to
+  `RETREAT`, or do they stay `ATTACK`? (Grep `coord=DISENGAGE` and check the `mode=`.)
+- **R2:** watch `coord=` the moment a hero dies — does it fall to `IDLE`?
+- **R1/R8:** do the five `atk=` targets converge on one hero in a fight?
+- **R11:** does `mode=ATTACK des=` jump promptly on a kill-commit or ramp slowly?
+
+Turn `ENABLED` off once a representative run is captured.
+
 ---
 
 ## Appendix — coverage
