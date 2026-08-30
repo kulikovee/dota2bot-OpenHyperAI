@@ -378,9 +378,16 @@ only — no Lua runtime, so they still need the in-game pass):
 - **R7c** — `HasEnemyKeyAbilityOnCooldown` now requires **≥ half the alive enemies**
   to have a key ability down, turning a near-permanent push buff into a real window.
 
+**R2 (partial, conservative)** — coordination no longer collapses to `IDLE` the
+instant one hero dies. `MIN_COORD_ALLIES = 4` lets it run 4-man, but under a strict
+invariant: a short-handed team only **defends, disengages, or presses an
+already-confirmed 2-man lead** — it never *initiates* an even fight (the
+opportunistic GANK/ASSEMBLE/OUTPOST hunt still requires all 5). One-line revert
+(set back to 5) if the logger shows 4-man over-commitment. The full continuous-
+confidence version of R2 is still future work.
+
 Still open (deliberately — not "cheap"): **R1** (all-heroes focus-fire rollout —
-needs testing/opt-out, not a code tweak), **R2** (graceful coordination
-degradation — a design rework), and the R9 cosmetic items.
+needs testing/opt-out, not a code tweak) and the R9 cosmetic items.
 
 ### Instrumentation added (`FunLib/debug_desire_log.lua`)
 

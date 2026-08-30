@@ -12,6 +12,10 @@ local X = {}
 local bDebugMode = ( 1 == 10 )  -- flip to (1 == 1) to log phase transitions
 
 local GATE_TIME       = 20 * 60   -- turbo-adjusted seconds before coordination engages
+local MIN_COORD_ALLIES = 4        -- coordinate down to 4 alive (was a hard 5); a short-
+                                  -- handed team only defends / disengages / presses a
+                                  -- CONFIRMED lead -- it never initiates an even fight.
+                                  -- Set back to 5 to restore the old all-or-nothing gate.
 local PLAN_TTL        = 0.2       -- shared recompute cadence
 local FOCUS_RANGE     = 2500      -- an ally must be this close to a candidate to focus it
 local MIN_GANK_SCORE  = 0         -- don't commit the team to a target scoring below this
@@ -305,9 +309,10 @@ local function ConfigureFromDraft()
     end
 end
 
--- Hard precondition: the coordinator engages ONLY past GATE_TIME (>= 20 min) with
--- all 5 allies alive. The moment an ally dies it disengages (IDLE) and bots fall
--- back to their own mode logic. Once engaged, in priority order:
+-- Precondition: the coordinator engages ONLY past GATE_TIME (>= 20 min) with at
+-- least MIN_COORD_ALLIES alive. At full strength it runs the whole priority list;
+-- down a man (4 alive) it stays on ONLY to defend / disengage / press a confirmed
+-- lead, and otherwise hands back to individual logic. Priority order:
 --   * bloodied, no lead    -> DISENGAGE (pull out before we feed)
 --   * base emergency        -> DEFEND together on the threatened lane
 --   * pushing + 1 enemy near  -> GANK him; 2+ near -> FIGHT (stand down, default AI)
@@ -331,11 +336,14 @@ function X.GetPlan()
     state.initiator = nil  -- only meaningful during GANK; UpdateInitiation may set it
     state.assemble  = nil  -- only meaningful during ASSEMBLE
 
-    if gs.currentTime < GATE_TIME or allyAlive < 5 then
-        -- Not past the gate, or a teammate is down: coordinator stays off.
+    if gs.currentTime < GATE_TIME or allyAlive < MIN_COORD_ALLIES then
+        -- Not past the gate, or too few alive to coordinate: coordinator stays off.
         advantageSince = nil
         state.phase, state.target, state.lane = 'IDLE', nil, nil
     else
+        -- Down a man (4 alive): restrict to defence / disengage / confirmed-lead
+        -- pressure below; never open an even fight short-handed.
+        local downAMan = allyAlive < 5
         -- Track how long we've held a >=2-man lead; a buyback / instant respawn
         -- pops enemyAlive back up and resets this before the confirm window.
         local enoughDown = (5 - enemyAlive) >= ADVANTAGE_MIN_DOWN
@@ -372,6 +380,11 @@ function X.GetPlan()
                     state.phase, state.lane, state.pushBoost = 'PUSH', ChoosePushLane(), PushBoostFor(allyAlive, enemyAlive)
                 end
             end
+        elseif downAMan then
+            -- Down a man with no lead and no emergency: don't start an even fight.
+            -- Hand back to individual logic (farm / defend / regroup on their own).
+            advantageSince = nil
+            state.phase, state.target, state.lane = 'IDLE', nil, nil
         else
             local centroid, spread = TeamCentroidAndSpread()
             if centroid ~= nil and spread > ASSEMBLE_SPREAD then
