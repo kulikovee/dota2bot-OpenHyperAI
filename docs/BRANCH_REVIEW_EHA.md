@@ -12,6 +12,13 @@ the custom attack override to *all* heroes and (2) the coordination layer's
 hard "all-5-alive" gate, which can make it switch off at the exact moment it
 should matter most.
 
+> **Status note (post-review):** the cheap fixes R6/R7b/R7c/R10/R11 are
+> **implemented**, R2 is **partially addressed** (4-man degradation), and two new
+> capabilities (Roshan coordination, de-warding) were added. Each affected §2 item
+> is tagged with its status below; §6 has the details. Everything implemented is
+> **static-verified only** — it still needs the in-game pass + `tools/analyze_desire_log.py`.
+> Genuinely still-open: **R1, R3, R4, R5, R7, R8** and the §9 cosmetics.
+
 ---
 
 ## 1. What's good (makes bots stronger)
@@ -138,8 +145,13 @@ tuned for a small set of broken heroes and now governs the entire roster.
   broad hero sample (melee cores, ranged supports, high-mobility) and keep a
   per-hero opt-out list rather than a single global boolean.
 
-### R2 — Coordination hard-gates on all-5-alive (design smell)
-`GetPlan` returns `IDLE` whenever `allyAlive < 5`. In real late-game fights
+### R2 — Coordination hard-gates on all-5-alive (design smell) · ⚠️ PARTIALLY FIXED (§6)
+**Status:** `MIN_COORD_ALLIES = 4` now lets coordination run 4-man (defend / disengage /
+press a *confirmed* lead only; never initiates an even fight short-handed). The full
+continuous-confidence version + "keep the shared focus target through a fight" (§3.2)
+are still open. Original analysis below.
+
+`GetPlan` returned `IDLE` whenever `allyAlive < 5`. In real late-game fights
 someone is almost always dead, so PUSH/SIEGE/GANK/DISENGAGE coordination tends to
 **switch off precisely when a fight breaks out**, handing control back to
 each bot's individual logic mid-engagement. This can cause:
@@ -173,7 +185,9 @@ bot's own hero is always visible to its own team), but brittle if that helper is
 ever queried on a non-hero or fogged unit. Add a `nil`-guard at the risky call
 sites, or have the override return `{}` instead of `nil`.
 
-### R6 — Late-game farm cap fights the split-push plan
+### R6 — Late-game farm cap fights the split-push plan · ✅ FIXED (§6)
+**Status:** split-push carries (`TeamCoord.IsSplitPusher`) are now exempt from the cap.
+
 `mode_farm` caps farm desire at 0.03 once `IsLateGame`, but the coordination
 layer explicitly recognizes `SPLIT_HEROES` (AM, Medusa, TB, Naga, …) that *should*
 keep farming/split-pushing late. A late-game Anti-Mage is now forced to group
@@ -187,7 +201,9 @@ counting), so the remaining issue is purely economic: cores shouldn't be spendin
 item gold on routine wards. Recommend restricting routine ward purchases to
 supports (or the two lowest-net-worth living allies).
 
-### R7b — Start-rune assignment is now random per bot (collisions)
+### R7b — Start-rune assignment is now random per bot (collisions) · ✅ FIXED (§6)
+**Status:** rune is now assigned distinctly by position, so each has one owner.
+
 `mode_rune` replaced deterministic per-lane/position rune targets with each bot
 independently picking one of four runes (`RandomInt(1, #nRuneList)`, 2 bounty + 2
 power). With 5 bots and 4 runes, collisions are guaranteed, and independent random
@@ -196,8 +212,10 @@ the same bounty. The old logic distributed by lane/pos to avoid exactly this.
 Recommend a distinct assignment (e.g. by player-id index into the rune list) so
 each rune has one owner.
 
-### R7c — `HasEnemyKeyAbilityOnCooldown` is a near-constant "true"
-It returns true if *any single* enemy important ability has >3s cooldown — across a
+### R7c — `HasEnemyKeyAbilityOnCooldown` is a near-constant "true" · ✅ FIXED (§6)
+**Status:** now requires ≥ half the alive enemies to have a key ability down.
+
+It returned true if *any single* enemy important ability had >3s cooldown — across a
 5-hero team that's almost always the case, so the `+0.2` push bonus (with allies≥3)
 fires nearly continuously rather than signalling a real "their key spells are down"
 window. Tighten to require the enemy *initiator's* key ability down, or N abilities
@@ -211,7 +229,10 @@ bonus, not guaranteed. Fine in practice, but don't rely on tight 5-man focus
 outside the hard `GANK` focus target. If tighter focus is wanted, raise the
 ally-attacking weight or seed all bots from one shared "primary target."
 
-### R10 — Desire arbitration: DISENGAGE is too weak to override attack
+### R10 — Desire arbitration: DISENGAGE is too weak to override attack · ✅ FIXED (§6)
+**Status:** `DISENGAGE_DESIRE` raised 0.80 → 0.92 (clears the attack band; a locked
+ABSOLUTE kill-commit still wins). The systematic desire-band contract (§3.7) is still open.
+
 This is an *emergent* issue no single-file review catches. Every new system injects
 a competing mode desire and the engine picks the max each frame. Using Valve's
 standard scale (NONE 0, LOW .25, MODERATE .35, HIGH .7, VERYHIGH .9, ABSOLUTE 1.0),
@@ -238,8 +259,10 @@ keep attacking and ignore it. DISENGAGE is half a brake. Fix: have DISENGAGE als
 suppress attack desire, or raise its floor above the attack band (≥0.92). The
 same holds for anti-juke (0.70) losing to an in-progress attack (0.90).
 
-### R11 — Attack desire is EMA-smoothed, so kill-commit lags
-`GetActualDesire` returns `0.7*previous + 0.3*target`, so attack desire ramps
+### R11 — Attack desire is EMA-smoothed, so kill-commit lags · ✅ FIXED (§6)
+**Status:** `GetActualDesire` now snaps up instantly and smooths only the decay.
+
+`GetActualDesire` returned `0.7*previous + 0.3*target`, so attack desire ramped
 instead of snapping. Good for anti-oscillation, but it means the ABSOLUTE
 kill-commit (R-good item) takes several frames to actually reach a winning value,
 and a competing 0.7–0.8 desire can transiently outrank it — the bot hesitates on
@@ -288,9 +311,9 @@ per-bot). No bug there; worth affirming since the whole design rests on it.
 3. **Attack-override rollout hardening** (R1) — per-hero opt-in/out, and a small
    A/B harness (win-rate or a proxy like average deaths/net-worth) before making
    it the default for everyone.
-4. **Reconcile farm vs split-push** (R6) — exempt `SPLIT_HEROES` from the late-game
-   farm cap, and move routine warding off cores (R7), so the economy plan and the
-   coordination plan stop contradicting each other.
+4. **Reconcile farm vs split-push** (R6) — ✅ the split-push exemption is done; the
+   remaining half is **moving routine warding off cores** (R7, still open), so the
+   economy plan and the coordination plan stop contradicting each other.
 5. **Consolidate the two "creep threat weight" tables** in `aba_defend`
    (`WeightedEnemiesAroundLocation` and `ShouldDefend`) — they duplicate the same
    name→weight logic and drifted once already (that was the source of the
@@ -351,9 +374,9 @@ stronger" change is most likely to hide a regression. Everything else is
 solidly positive, and the anti-feed retreat work plus the 3-2 draft enforcement
 alone should visibly raise the bots' floor.
 
-Two internal tensions to resolve so the systems stop working against each other:
-the late-game farm cap vs. designated split-pushers (R6), and cores spending
-gold on wards (R7). Both are cheap fixes with clear upside.
+One internal tension remains (the farm-cap-vs-split-push half, R6, is fixed): **cores
+spending gold on routine wards** (R7). Cheap fix with clear upside — restrict routine
+ward purchases to the two lowest-net-worth living allies.
 
 The most impactful *next* investment is turning teamfight wins into objectives
 (Roshan + post-fight rax), which is the bots' biggest current gap.
