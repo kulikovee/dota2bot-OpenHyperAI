@@ -26,6 +26,34 @@ local fLastWardPlantTime = -math.huge
 -- type instead of letting the observer branch hijack a sentry target (or vice versa).
 local bTargetIsSentry = false
 
+-- De-warding: a revealed enemy observer ward we're on our way to kill. Opportunistic
+-- and unobtrusive -- it only wins when the bot has nothing more valuable to do.
+local hDewardTarget = nil
+local nDewardRange  = 1600
+
+-- Closest revealed enemy observer ward we can safely kill: alive, currently visible
+-- (some true sight -- our sentry/dust/gem -- is revealing it), in range, and with no
+-- enemy hero guarding it. Returns nil when there's nothing safe to destroy.
+function X.GetKillableEnemyWard(nRange)
+	local closest, closestDist = nil, nil
+	for _, ward in pairs(GetUnitList(UNIT_LIST_ENEMY_WARDS)) do
+		if J.IsValid(ward)
+		and ward:IsAlive()
+		and ward:CanBeSeen()
+		and not ward:IsInvulnerable()
+		and string.find(ward:GetUnitName(), 'observer')
+		then
+			local d = GetUnitToUnitDistance(bot, ward)
+			if d <= nRange and #J.GetEnemiesNearLoc(ward:GetLocation(), 1200) == 0 then
+				if closestDist == nil or d < closestDist then
+					closest, closestDist = ward, d
+				end
+			end
+		end
+	end
+	return closest
+end
+
 function GetDesire()
 	-- Every bot (cores included) can ward now, not just supports.
 	-- local cacheKey = 'GetWardDesire'..tostring(bot:GetPlayerID())
@@ -86,6 +114,13 @@ function GetDesireHelper()
                 return BOT_MODE_DESIRE_VERYHIGH
             end
         end
+    end
+
+    -- 3) De-ward: destroy a revealed enemy observer ward that's nearby and unguarded.
+    --    Low priority so it only fires when placing our own vision isn't on offer.
+    hDewardTarget = X.GetKillableEnemyWard(nDewardRange)
+    if hDewardTarget ~= nil then
+        return BOT_MODE_DESIRE_LOW
     end
 
     return BOT_MODE_DESIRE_NONE
@@ -173,6 +208,20 @@ function Think()
 				return
 			end
 		end
+	end
+
+	-- No placement pending: go destroy the revealed enemy ward (re-validate first,
+	-- it may have died or dropped out of true sight since GetDesire ran).
+	if hDewardTarget ~= nil then
+		if J.IsValid(hDewardTarget) and hDewardTarget:IsAlive() and hDewardTarget:CanBeSeen() then
+			if GetUnitToUnitDistance(bot, hDewardTarget) <= bot:GetAttackRange() + bot:GetBoundingRadius() then
+				bot:Action_AttackUnit(hDewardTarget, true)
+			else
+				bot:Action_MoveToLocation(hDewardTarget:GetLocation())
+			end
+			return
+		end
+		hDewardTarget = nil
 	end
 end
 

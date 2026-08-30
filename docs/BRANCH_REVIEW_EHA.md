@@ -335,11 +335,10 @@ per-bot). No bug there; worth affirming since the whole design rests on it.
    upgrades are bought and actively used; easy strength that's often neglected.
 8. **Threat-map retreat/positioning** — extend `IsLocationInDangerousAoe` into a
    lightweight danger field so bots path *around* threat, not just flee once inside.
-9. **De-warding.** Bots buy sentries but there's no logic to hunt/kill enemy
-   observer wards — pure vision-denial upside, and the ward-spot utilities from this
-   branch already know where wards tend to be. (Confirmed gap in a capability probe;
-   note that TP-based defense, Roshan mode, and all rune types *do* already exist —
-   so this and the coordinated-Rosh timing are the real vision/objective holes.)
+9. **De-warding** — *first pass implemented* (see §6). A revealed enemy observer
+   ward now gets killed by a nearby, safe bot. Next extension: have a sentry-carrying
+   bot proactively *place* a sentry at a suspected enemy spot to reveal-then-kill,
+   rather than only finishing wards our defensive sentries happen to reveal.
 
 ---
 
@@ -377,6 +376,14 @@ only — no Lua runtime, so they still need the in-game pass):
   independent random roll, so no rune is left ungrabbed.
 - **R7c** — `HasEnemyKeyAbilityOnCooldown` now requires **≥ half the alive enemies**
   to have a key ability down, turning a near-permanent push buff into a real window.
+
+**De-warding (new capability, `mode_ward_generic.lua`)** — bots now destroy revealed
+enemy observer wards. `GetKillableEnemyWard` scans `UNIT_LIST_ENEMY_WARDS` for an
+alive, visible, unguarded (no enemy hero within 1200) observer ward in range; ward
+mode then returns a **LOW**, HP-scaled desire and Think walks over and attacks it
+(re-validating first). Inherits every `IsSuitableToWard` safety gate (won't fire
+while retreating/defending/targeted/recently-damaged), so it's purely opportunistic —
+it closes the loop on wards our own sentries reveal but previously left standing.
 
 **R2 (partial, conservative)** — coordination no longer collapses to `IDLE` the
 instant one hero dies. `MIN_COORD_ALLIES = 4` lets it run 4-man, but under a strict
