@@ -2091,23 +2091,29 @@ function ____exports.HasTeamMemberWithCriticalSpellInCooldown(targetLoc)
     end
     return false
 end
+-- True only when a real "their spells are down" window exists: at least half of the
+-- alive enemy heroes have a key ability on cooldown. A single ability being down (the
+-- old any-of-any test) is almost always true across a 5-hero team, so it made the
+-- push bonus a permanent buff rather than a situational one.
 function ____exports.HasEnemyKeyAbilityOnCooldown()
+    local nAlive, nOnCd = 0, 0
     for ____, playerId in ipairs(GetTeamPlayers(GetOpposingTeam())) do
         local enemy = GetTeamMember(playerId)
         if enemy ~= nil and enemy:IsAlive() then
-            local heroName = enemy:GetUnitName()
-            local spells = ____exports.ImportantSpells[heroName]
+            nAlive = nAlive + 1
+            local spells = ____exports.ImportantSpells[enemy:GetUnitName()]
             if spells ~= nil then
                 for ____, abilityName in ipairs(spells) do
                     local ability = enemy:GetAbilityByName(abilityName)
                     if ____exports.IsValidAbility(ability) and ability:GetCooldownTimeRemaining() > 3 then
-                        return true
+                        nOnCd = nOnCd + 1
+                        break
                     end
                 end
             end
         end
     end
-    return false
+    return nAlive >= 2 and nOnCd * 2 >= nAlive
 end
 --- Check if the team has a member with a critical item in cooldown when the bot walks & arrives to the location.
 --

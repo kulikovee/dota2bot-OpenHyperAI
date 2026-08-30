@@ -382,12 +382,17 @@ function Generic.Think()
 	bClearMode = true
 end
 
--- Desire smoothing (reference pattern)
+-- Desire smoothing: snap up instantly so a kill-commit / engage isn't lagged into
+-- losing to a competing mode for several frames; smooth only the decay to keep the
+-- anti-oscillation benefit when a target is briefly lost.
 function GetActualDesire(nDesire)
 	local alpha = 0.3
-	nDesire = fLastAttackDesire * (1 - alpha) + nDesire * alpha
-	fLastAttackDesire = nDesire
-	return nDesire
+	if nDesire > fLastAttackDesire then
+		fLastAttackDesire = nDesire
+	else
+		fLastAttackDesire = fLastAttackDesire * (1 - alpha) + nDesire * alpha
+	end
+	return fLastAttackDesire
 end
 
 return Generic

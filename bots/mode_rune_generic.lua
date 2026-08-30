@@ -638,11 +638,14 @@ function X.GetScaledDesire(nBase, nCurrDist, nMaxDist)
 	return resDesire
 end
 
--- Each bot randomly commits to one of the four rune spots at game start.
+-- Each bot commits to a distinct rune spot by position, so the four runes get
+-- one owner each instead of independent random rolls colliding (and leaving a
+-- power rune ungrabbed). With 5 bots the pos-5 support doubles up on the first.
 local nChosenRune = nil
 function X.GetChosenRune()
 	if nChosenRune == nil then
-		nChosenRune = nRuneList[RandomInt(1, #nRuneList)]
+		local nPos = J.GetPosition(bot)
+		nChosenRune = nRuneList[((nPos - 1) % #nRuneList) + 1]
 	end
 	return nChosenRune
 end

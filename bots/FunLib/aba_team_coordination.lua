@@ -64,7 +64,9 @@ X.DEFEND_BOOST        = 0.9       -- defend-lane floor while collapsing as a tea
 local DISENGAGE_HP    = 0.35      -- avg ally HP this low with no lead -> pull out together
 local ASSEMBLE_SPREAD = 3500      -- an ally this far from the group -> regroup before engaging
 local SIEGE_BOOST     = 0.95      -- max push commitment once a rax is exposed
-X.DISENGAGE_DESIRE    = 0.8       -- retreat floor while disengaging
+X.DISENGAGE_DESIRE    = 0.92      -- retreat floor while disengaging; must clear the
+                                  -- attack VERYHIGH (0.9) band or committed bots ignore it
+                                  -- (a locked ABSOLUTE kill-commit still wins, by design)
 X.OUTPOST_BOOST       = 0.9       -- outpost desire floor while grabbing one as a team
 
 local state = {
@@ -462,6 +464,12 @@ function X.GetGankRally()
         return GetLaneFrontLocation(GetTeam(), LANE_MID, 0)
     end
     return nil
+end
+
+-- A scaling carry / split-pusher that wants to keep farming late rather than be
+-- forced to group. Used to exempt these heroes from the late-game farm cap.
+function X.IsSplitPusher(bot)
+    return SPLIT_HEROES[bot:GetUnitName()] == true
 end
 
 -- True for every ganker except the designated initiator, while the team waits

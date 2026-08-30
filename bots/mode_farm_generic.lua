@@ -10,6 +10,7 @@ local Customize = require( GetScriptDirectory()..'/Customize/general' )
 local bot = GetBot();
 local X = {}
 local J = require( GetScriptDirectory()..'/FunLib/jmz_func')
+local TeamCoord = require( GetScriptDirectory()..'/FunLib/aba_team_coordination')
 local RB = Vector(-7174.000000, -6671.00000, 0.000000)
 local DB = Vector(7023.000000, 6450.000000, 0.000000)
 
@@ -377,7 +378,9 @@ function GetDesireHelper()
 	-- must protect the ancient/towers (defend) and group-push the weakest lane
 	-- (push floor) instead, so farm desire has to lose to both. A tiny non-zero
 	-- cap is kept so a bot with genuinely nothing else to do still clears a wave.
-	if J.IsLateGame() then
+	-- Split-push carries are exempt: their normal cap still loses to defend/push/
+	-- retreat floors, so they group when it matters but split-farm otherwise.
+	if J.IsLateGame() and not TeamCoord.IsSplitPusher(bot) then
 		nFarmCap = Min(nFarmCap, 0.03)
 	end
 
