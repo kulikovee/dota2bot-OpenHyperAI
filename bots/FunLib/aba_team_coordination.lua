@@ -382,9 +382,10 @@ function X.GetPlan()
                 end
             end
         elseif downAMan then
-            -- Down a man with no lead and no emergency: don't start an even fight.
-            -- Hand back to individual logic (farm / defend / regroup on their own).
-            advantageSince = nil
+            -- Down a man with no *confirmed* lead and no emergency: don't start an even
+            -- fight. Hand back to individual logic (farm / defend / regroup). NOTE: we do
+            -- NOT reset advantageSince here -- the confirm timer must keep accumulating so
+            -- that if the lead does confirm, the pushConfirmed branch above presses it.
             state.phase, state.target, state.lane = 'IDLE', nil, nil
         else
             local centroid, spread = TeamCentroidAndSpread()
