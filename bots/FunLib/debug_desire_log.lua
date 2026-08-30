@@ -70,8 +70,8 @@ function X.Log(bot)
 	local plan  = TeamCoord.GetPlan()
 
 	print(string.format(
-		'[DZLOG t=%.1f %s] alive=%s mode=%s des=%.2f hp=%.2f atk=%s || coord=%s lane=%s ganktgt=%s',
-		now, ShortHero(bot), tostring(alive),
+		'[DZLOG t=%.1f team=%d %s] alive=%s mode=%s des=%.2f hp=%.2f atk=%s || coord=%s lane=%s ganktgt=%s',
+		now, GetTeam(), ShortHero(bot), tostring(alive),
 		ModeName(bot:GetActiveMode()), bot:GetActiveModeDesire() or 0, hp, ShortHero(tgt),
 		plan.phase, tostring(plan.lane), ShortHero(plan.target)
 	))

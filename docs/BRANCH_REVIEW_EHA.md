@@ -420,6 +420,23 @@ data instead of inference:
 
 Turn `ENABLED` off once a representative run is captured.
 
+**Analyzer:** `tools/analyze_desire_log.py` parses the log and answers the questions
+automatically (per team), so you don't eyeball thousands of lines:
+
+```
+python3 tools/analyze_desire_log.py console.<matchid>.log
+```
+
+It reports, with a pass/check verdict each: R10 (during `coord=DISENGAGE`, the
+RETREAT-vs-ATTACK mode mix), R2 (how often `coord` drops to `IDLE` right after a
+death), R1/R8 (average attack-target concentration in multi-bot fights), and Roshan
+(how many bots group into `mode=ROSHAN` together). Each log line now also carries
+`team=` so the two teams' coordination is analyzed separately.
+
+**Suggested workflow:** run one lobby to ~30+ min → grab `console.<matchid>.log` →
+run the analyzer → let the verdicts prioritize the next change (raise the R10 floor?
+revert `MIN_COORD_ALLIES` to 5? tighten focus-fire? confirm Rosh grouping fires).
+
 ---
 
 ## Appendix — coverage
