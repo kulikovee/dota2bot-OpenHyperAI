@@ -4,6 +4,7 @@ if bot == nil or bot:IsInvulnerable() or not bot:IsHero() or not bot:IsAlive() o
 
 local J = require( GetScriptDirectory()..'/FunLib/jmz_func' )
 local Customize = require( GetScriptDirectory()..'/Customize/general' )
+local TeamCoord = require( GetScriptDirectory()..'/FunLib/aba_team_coordination' )
 
 local killTime = 0.0
 local shouldKillRoshan = false
@@ -161,7 +162,11 @@ function GetDesireHelper()
         local nRoshanDesire = (GetRoshanDesire() * mul)
 
         if hasSameOrMoreHero or (not hasSameOrMoreHero and J.HasEnoughDPSForRoshan(aliveHeroesList)) then
-            return Clamp(nRoshanDesire, 0, 0.95)
+            local nRes = Clamp(nRoshanDesire, 0, 0.95)
+            -- Team Rosh call: pull farmers/pushers to the pit so we take it as a group.
+            -- Reached only after every safety gate above, so this just raises commitment.
+            if TeamCoord.ShouldRoshan() then nRes = math.max(nRes, 0.8) end
+            return nRes
         end
     end
 

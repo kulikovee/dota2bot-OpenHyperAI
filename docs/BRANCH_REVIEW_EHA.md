@@ -310,10 +310,10 @@ per-bot). No bug there; worth affirming since the whole design rests on it.
 
 ## 4. Recommended next features (ordered by strength-per-effort)
 
-1. **Roshan coordination.** Detect a safe Rosh window (man-advantage or enemy
-   dead + our side has vision/control) and take it as five, then leverage aegis
-   into a highground push. Hooks already exist (`IsDoingRoshan`, aegis in global
-   cache); needs a coordinator phase + timing. Highest macro payoff.
+1. **Roshan coordination** — *first pass implemented* (see §6). The team now groups
+   for Rosh in a safe window. Next extension: leverage the resulting **aegis** into
+   an immediate coordinated highground push (tie the post-Rosh state into the PUSH
+   phase), and add smoke/vision setup before committing to the pit.
 2. **Post-fight tempo objectives.** After an ace / multi-kill, automatically
    convert the advantage into Rosh or rax instead of drifting back to farm.
    Directly closes out won games — bots' classic weakness.
@@ -376,6 +376,15 @@ only — no Lua runtime, so they still need the in-game pass):
   independent random roll, so no rune is left ungrabbed.
 - **R7c** — `HasEnemyKeyAbilityOnCooldown` now requires **≥ half the alive enemies**
   to have a key ability down, turning a near-permanent push buff into a real window.
+
+**Roshan coordination (new, `aba_team_coordination.lua` + `mode_roshan_generic.lua`)**
+— a parallel `TeamCoord.ShouldRoshan()` signal (deliberately *not* a GetPlan phase, to
+leave the tested FSM untouched) fires only in a safe window: past a 15-min gate, Rosh
+up, ≥ `MIN_COORD_ALLIES` alive, at least hero parity, and not already committed to a
+push/defend/fight. `mode_roshan` applies it as a **0.8 desire floor after all its own
+safety gates** (DPS, inventory space, enemies near the pit, base safety), so it never
+forces an unsafe Rosh — it just pulls farmers/pushers to the pit so the team takes it
+together instead of trickling in. The desire logger will show `mode=ROSHAN` converging.
 
 **De-warding (new capability, `mode_ward_generic.lua`)** — bots now destroy revealed
 enemy observer wards. `GetKillableEnemyWard` scans `UNIT_LIST_ENEMY_WARDS` for an

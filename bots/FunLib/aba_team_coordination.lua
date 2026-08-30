@@ -12,6 +12,7 @@ local X = {}
 local bDebugMode = ( 1 == 10 )  -- flip to (1 == 1) to log phase transitions
 
 local GATE_TIME       = 20 * 60   -- turbo-adjusted seconds before coordination engages
+local ROSHAN_GATE_TIME = 15 * 60  -- turbo-adjusted seconds before a team Rosh call is worth it
 local MIN_COORD_ALLIES = 4        -- coordinate down to 4 alive (was a hard 5); a short-
                                   -- handed team only defends / disengages / presses a
                                   -- CONFIRMED lead -- it never initiates an even fight.
@@ -460,6 +461,24 @@ end
 
 function X.ShouldTakeOutpost()
     return X.GetPlan().phase == 'OUTPOST'
+end
+
+-- Team Roshan call. A parallel signal (not a GetPlan phase, to avoid destabilizing the
+-- tested FSM): fires only in a safe window -- past the Rosh gate, Rosh up, not short-
+-- handed, at least parity, and NOT already committed to a push/defend/fight. mode_roshan
+-- keeps all its own safety gates (DPS, inventory, enemies near the pit); this just pulls
+-- farmers/pushers to the pit so the team takes it together instead of trickling in.
+function X.ShouldRoshan()
+    local plan = X.GetPlan()
+    if plan.phase ~= 'IDLE' and plan.phase ~= 'GANK'
+       and plan.phase ~= 'ASSEMBLE' and plan.phase ~= 'OUTPOST' then
+        return false
+    end
+    local gs = GlobalCache.getGlobalGameState()
+    if gs.currentTime < ROSHAN_GATE_TIME then return false end
+    if gs.aliveAllyCount < MIN_COORD_ALLIES then return false end
+    if gs.aliveAllyCount < gs.aliveEnemyCount then return false end
+    return J.IsRoshanAlive()
 end
 
 -- Staging point to regroup at while the team is too spread out to fight.
